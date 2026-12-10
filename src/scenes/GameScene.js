@@ -2,6 +2,8 @@
 import Phaser from 'phaser';
 import DialogueSystem from '../systems/DialogueSystem';
 import GraveSystem from '../systems/GraveSystem';
+import TerminalSystem from '../systems/TerminalSystem';
+import DoorSystem from '../systems/DoorSystem';
 
 export default class GameScene extends Phaser.Scene {
     constructor() {
@@ -42,6 +44,21 @@ export default class GameScene extends Phaser.Scene {
         this.load.tilemapTiledJSON(
             'graveyardMap',
             '/assets/maps/graveyard-v2.json'
+        );
+        // Exit door assets
+        this.load.image(
+            'doorLocked',
+            '/assets/puzzles/room01/doors/door_locked.png'
+        );
+
+        this.load.image(
+            'doorUnlocked',
+            '/assets/puzzles/room01/doors/door_unlocked.png'
+        );
+
+        this.load.image(
+            'doorOpen',
+            '/assets/puzzles/room01/doors/door_open.png'
         );
     }
 
@@ -171,35 +188,35 @@ export default class GameScene extends Phaser.Scene {
         );
 
         // Collisions
-const collisionLayer = map.getObjectLayer('Collision (approximate)');
+        const collisionLayer = map.getObjectLayer('Collision (approximate)');
 
-console.log('Total collisions:', collisionLayer.objects.length);
+        console.log('Total collisions:', collisionLayer.objects.length);
 
-collisionLayer.objects.forEach((object) => {
-    const wall = this.add.rectangle(
-        object.x + object.width / 2,
-        object.y + object.height / 2,
-        object.width,
-        object.height
-    );
+        collisionLayer.objects.forEach((object) => {
+            const wall = this.add.rectangle(
+                object.x + object.width / 2,
+                object.y + object.height / 2,
+                object.width,
+                object.height
+            );
 
-    this.physics.add.existing(wall, true);
+            this.physics.add.existing(wall, true);
 
-    this.physics.add.collider(this.player1, wall);
-    this.physics.add.collider(this.player2, wall);
-});
+            this.physics.add.collider(this.player1, wall);
+            this.physics.add.collider(this.player2, wall);
+        });
 
-// Interactions
-const interactionLayer = map.getObjectLayer('Interactions');
+        // Interactions
+        const interactionLayer = map.getObjectLayer('Interactions');
 
-console.log(
-    'Interaction objects:',
-    interactionLayer.objects.map(obj => obj.name)
-);
+        console.log(
+            'Interaction objects:',
+            interactionLayer.objects.map(obj => obj.name)
+        );
 
-const tv = interactionLayer.objects.find(
-    object => object.name === 'TV'
-);
+        const tv = interactionLayer.objects.find(
+            object => object.name === 'TV'
+        );
 
         // TV interaction zone
         this.tvZone = this.add.zone(
@@ -248,27 +265,55 @@ const tv = interactionLayer.objects.find(
         // Main camera ignores dialogue
         this.cameras.main.ignore(this.dialogue.elements);
         // Create grave interaction system
-this.graveSystem = new GraveSystem(
-    this,
-    interactionLayer
-);
+        this.graveSystem = new GraveSystem(
+            this,
+            interactionLayer
+        );
+        this.terminalSystem = new TerminalSystem(
+            this,
+            interactionLayer
+        );
+        // Create exit door system
+        this.doorSystem = new DoorSystem(
+            this,
+            interactionLayer,
+            map
+        );
+
+        // Keep players visually above the door patch
+        this.player1.setDepth(2);
+        this.player2.setDepth(2);
     }
 
     update() {
+        // Lock movement during terminal interaction
+        if (this.terminalSystem.isActive) {
+            this.player1.setVelocity(0);
+            this.player1.anims.stop();
+
+            this.player2.setVelocity(0);
+            this.player2.anims.stop();
+
+            this.interactionText.setVisible(false);
+
+            this.terminalSystem.update();
+
+            return;
+        }
         // Lock movement during grave inspection
-if (this.graveSystem.isActive) {
-    this.player1.setVelocity(0);
-    this.player1.anims.stop();
+        if (this.graveSystem.isActive) {
+            this.player1.setVelocity(0);
+            this.player1.anims.stop();
 
-    this.player2.setVelocity(0);
-    this.player2.anims.stop();
+            this.player2.setVelocity(0);
+            this.player2.anims.stop();
 
-    this.interactionText.setVisible(false);
+            this.interactionText.setVisible(false);
 
-    this.graveSystem.update();
+            this.graveSystem.update();
 
-    return;
-}
+            return;
+        }
         // Lock movement during dialogue
         if (this.dialogue.isActive) {
             this.player1.setVelocity(0);
@@ -345,36 +390,99 @@ if (this.graveSystem.isActive) {
         const pressedZ = Phaser.Input.Keyboard.JustDown(this.interact1);
 
         // Display interaction prompt
-// Detect nearby graves
-const nearbyGrave = this.graveSystem.getNearbyGrave(
-    this.player1
-);
+        const nearbyGrave = this.graveSystem.getNearbyGrave(
+            this.player1
+        );
 
-// Display interaction prompt
-this.interactionText.setVisible(
-    nearTV || Boolean(nearbyGrave)
-);
+        const nearTerminal = this.terminalSystem.isNearby(
+            this.player1
+        );
+        // Detect exit door proximity
+        const nearDoor = this.doorSystem.isNearby(
+            this.player1
+        );
 
-if (nearbyGrave) {
-    this.interactionText.setText('[ Z ] Inspect grave');
-} else {
-    this.interactionText.setText('[ Z ] Interact');
-}
+        // Display interaction prompt
+        this.interactionText.setVisible(
+            nearTV ||
+            Boolean(nearbyGrave) ||
+            nearTerminal ||
+            nearDoor
+        );
 
-// Open grave inspection
-if (nearbyGrave && pressedZ) {
-    this.player1.setVelocity(0);
-    this.player2.setVelocity(0);
+        if (nearTerminal) {
+            this.interactionText.setText('[ Z ] Access terminal');
 
-    this.player1.anims.stop();
-    this.player2.anims.stop();
+        } else if (nearDoor) {
+            this.interactionText.setText(
+                this.doorSystem.getPrompt()
+            );
 
-    this.interactionText.setVisible(false);
+        } else if (nearbyGrave) {
+            this.interactionText.setText('[ Z ] Inspect grave');
 
-    this.graveSystem.open(nearbyGrave);
+        } else {
+            this.interactionText.setText('[ Z ] Interact');
+        }
+        // Open terminal
+        if (nearTerminal && pressedZ) {
+            this.player1.setVelocity(0);
+            this.player2.setVelocity(0);
 
-    return;
-}
+            this.player1.anims.stop();
+            this.player2.anims.stop();
+
+            this.interactionText.setVisible(false);
+
+            this.terminalSystem.open();
+
+            return;
+        }
+        // Interact with exit door
+        if (nearDoor && pressedZ) {
+            this.player1.setVelocity(0);
+            this.player2.setVelocity(0);
+
+            this.player1.anims.stop();
+            this.player2.anims.stop();
+
+            this.interactionText.setVisible(false);
+
+            // Door is locked
+            if (this.doorSystem.isLocked()) {
+                this.dialogue.start([
+                    'ACCESS DENIED.',
+                    'The security terminal controls this door.'
+                ], 'SECURITY SYSTEM');
+
+                return;
+            }
+
+            // Door is already open
+            if (this.doorSystem.isOpen()) {
+                console.log('Ready to enter Hallway 01');
+                return;
+            }
+
+            // Open unlocked door
+            this.doorSystem.open();
+
+            return;
+        }
+        // Open grave inspection
+        if (nearbyGrave && pressedZ) {
+            this.player1.setVelocity(0);
+            this.player2.setVelocity(0);
+
+            this.player1.anims.stop();
+            this.player2.anims.stop();
+
+            this.interactionText.setVisible(false);
+
+            this.graveSystem.open(nearbyGrave);
+
+            return;
+        }
         this.interactionText.setPosition(
             this.player1.x,
             this.player1.y - 30
