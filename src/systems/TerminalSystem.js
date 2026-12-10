@@ -15,7 +15,6 @@ export default class TerminalSystem {
         this.slotTexts = [];
         this.isSolved = false;
 
-        // Correct puzzle solution
         this.correctSequence = [
             'cross',
             'skull',
@@ -27,91 +26,29 @@ export default class TerminalSystem {
 
         // Button definitions
         this.buttonDefinitions = [
-            {
-                id: 'skull',
-                symbol: '☠',
-                x: 474,
-                y: 594,
-                width: 176,
-                height: 108
-            },
-            {
-                id: 'crescent',
-                symbol: '☾',
-                x: 671,
-                y: 594,
-                width: 176,
-                height: 108
-            },
-            {
-                id: 'triangle',
-                symbol: '△',
-                x: 865,
-                y: 594,
-                width: 176,
-                height: 108
-            },
-            {
-                id: 'cross',
-                symbol: '✕',
-                x: 1065,
-                y: 594,
-                width: 176,
-                height: 108
-            },
-            {
-                id: 'diamond',
-                symbol: '◇',
-                x: 474,
-                y: 720,
-                width: 176,
-                height: 112
-            },
-            {
-                id: 'circleCross',
-                symbol: '⊕',
-                x: 671,
-                y: 720,
-                width: 176,
-                height: 112
-            },
-            {
-                id: 'sun',
-                symbol: '☀',
-                x: 865,
-                y: 720,
-                width: 176,
-                height: 112
-            },
-            {
-                id: 'crucifix',
-                symbol: '†',
-                x: 1065,
-                y: 720,
-                width: 176,
-                height: 112
-            },
-            {
-                id: 'delete',
-                x: 492,
-                y: 850,
-                width: 254,
-                height: 94
-            },
-            {
-                id: 'reset',
-                x: 768,
-                y: 850,
-                width: 254,
-                height: 94
-            },
-            {
-                id: 'submit',
-                x: 1042,
-                y: 850,
-                width: 254,
-                height: 94
-            }
+            { id: 'skull', symbol: '☠', x: 474, y: 594, width: 176, height: 108 },
+            { id: 'crescent', symbol: '☾', x: 671, y: 594, width: 176, height: 108 },
+            { id: 'triangle', symbol: '△', x: 865, y: 594, width: 176, height: 108 },
+            { id: 'cross', symbol: '✕', x: 1065, y: 594, width: 176, height: 108 },
+
+            { id: 'diamond', symbol: '◇', x: 474, y: 720, width: 176, height: 112 },
+            { id: 'circleCross', symbol: '⊕', x: 671, y: 720, width: 176, height: 112 },
+            { id: 'sun', symbol: '☀', x: 865, y: 720, width: 176, height: 112 },
+            { id: 'crucifix', symbol: '†', x: 1065, y: 720, width: 176, height: 112 },
+
+            { id: 'delete', x: 492, y: 850, width: 254, height: 94 },
+            { id: 'reset', x: 768, y: 850, width: 254, height: 94 },
+            { id: 'submit', x: 1042, y: 850, width: 254, height: 94 }
+        ];
+
+        // Slot positions relative to terminal artwork
+        this.slotPositions = [
+            { x: 444, y: 442 },
+            { x: 574, y: 442 },
+            { x: 704, y: 442 },
+            { x: 834, y: 442 },
+            { x: 964, y: 442 },
+            { x: 1093, y: 442 }
         ];
 
         // Keyboard navigation layout
@@ -171,7 +108,7 @@ export default class TerminalSystem {
             return;
         }
 
-        // Create terminal interaction zone
+        // Create interaction zone
         this.zone = scene.add.zone(
             object.x + object.width / 2,
             object.y + object.height / 2,
@@ -185,6 +122,29 @@ export default class TerminalSystem {
         this.createOverlay();
     }
 
+    // Convert artwork coordinates to screen coordinates
+    getImagePosition(x, y) {
+        const bounds = this.terminalImage.getBounds();
+        const scale = this.terminalImage.scaleX;
+
+        return {
+            x: bounds.x + x * scale,
+            y: bounds.y + y * scale
+        };
+    }
+
+    // Register terminal UI elements
+    registerElement(element, depth = 100) {
+        element.setDepth(depth);
+        element.setVisible(false);
+
+        this.elements.push(element);
+
+        this.scene.cameras.main.ignore(element);
+
+        return element;
+    }
+
     // Create terminal interface
     createOverlay() {
         const scene = this.scene;
@@ -192,23 +152,26 @@ export default class TerminalSystem {
         const height = scene.scale.height;
 
         // Dark background
-        this.background = scene.add.rectangle(
-            width / 2,
-            height / 2,
-            width,
-            height,
-            0x000000,
-            0.85
+        this.background = this.registerElement(
+            scene.add.rectangle(
+                width / 2,
+                height / 2,
+                width,
+                height,
+                0x000000,
+                0.85
+            )
         );
 
-        // Terminal image
-        this.terminalImage = scene.add.image(
-            width / 2,
-            height / 2,
-            'terminalPanel'
+        // Terminal artwork
+        this.terminalImage = this.registerElement(
+            scene.add.image(
+                width / 2,
+                height / 2,
+                'terminalPanel'
+            )
         );
 
-        // Scale terminal to fit screen
         const scale = Math.min(
             width * 0.90 / this.terminalImage.width,
             height * 0.85 / this.terminalImage.height
@@ -217,130 +180,197 @@ export default class TerminalSystem {
         this.terminalImage.setScale(scale);
 
         // Keyboard instructions
-        this.controlsText = scene.add.text(
-            width / 2,
-            height - 43,
-            '[ Arrows ] Navigate   [ Enter / Space ] Select',
-            {
-                fontFamily: 'monospace',
-                fontSize: '13px',
-                color: '#b8aaa0'
-            }
-        ).setOrigin(0.5);
-
-        // Closing instructions
-        this.closeText = scene.add.text(
-            width / 2,
-            height - 22,
-            '[ Z / ESC ] Close terminal',
-            {
-                fontFamily: 'monospace',
-                fontSize: '13px',
-                color: '#b8aaa0'
-            }
-        ).setOrigin(0.5);
-
-        // Store overlay elements
-        this.elements = [
-            this.background,
-            this.terminalImage,
-            this.controlsText,
-            this.closeText
-        ];
-
-        this.elements.forEach(element => {
-            element.setDepth(100);
-            element.setVisible(false);
-        });
-
-        // Prevent main camera from displaying UI
-        scene.cameras.main.ignore(this.elements);
-
-        this.createButtons();
-    }
-
-    // Extract and create interactive buttons
-    createButtons() {
-        const scene = this.scene;
-
-        const texture = scene.textures.get(
-            'terminalPanel'
+        this.controlsText = this.registerElement(
+            scene.add.text(
+                width / 2,
+                height - 43,
+                '[ Arrows ] Navigate   [ Enter / Space ] Select',
+                {
+                    fontFamily: 'monospace',
+                    fontSize: '13px',
+                    color: '#b8aaa0'
+                }
+            ).setOrigin(0.5)
         );
 
-        const scale = this.terminalImage.scaleX;
-        const bounds = this.terminalImage.getBounds();
-
-        this.buttonDefinitions.forEach(
-            (definition, index) => {
-
-                const frameName =
-                    `terminal-button-${definition.id}`;
-
-                // Extract button from original artwork
-                if (!texture.has(frameName)) {
-                    texture.add(
-                        frameName,
-                        0,
-                        definition.x - definition.width / 2,
-                        definition.y - definition.height / 2,
-                        definition.width,
-                        definition.height
-                    );
+        // Closing instructions
+        this.closeText = this.registerElement(
+            scene.add.text(
+                width / 2,
+                height - 22,
+                '[ Z / ESC ] Close terminal',
+                {
+                    fontFamily: 'monospace',
+                    fontSize: '13px',
+                    color: '#b8aaa0'
                 }
+            ).setOrigin(0.5)
+        );
 
-                // Calculate button position
-                const x =
-                    bounds.x + definition.x * scale;
+        this.createButtons();
+        this.createSlots();
+        this.createStatusDisplay();
+    }
 
-                const y =
-                    bounds.y + definition.y * scale;
+    // Create interactive buttons
+    createButtons() {
+        const scene = this.scene;
+        const texture = scene.textures.get('terminalPanel');
+        const scale = this.terminalImage.scaleX;
 
-                // Create button sprite
-                const button = scene.add.image(
-                    x,
-                    y,
-                    'terminalPanel',
-                    frameName
+        this.buttonDefinitions.forEach((definition, index) => {
+            const frameName = `terminal-button-${definition.id}`;
+
+            // Extract button texture
+            if (!texture.has(frameName)) {
+                texture.add(
+                    frameName,
+                    0,
+                    definition.x - definition.width / 2,
+                    definition.y - definition.height / 2,
+                    definition.width,
+                    definition.height
                 );
-
-                button.setScale(scale);
-                button.setDepth(101);
-                button.setVisible(false);
-
-                // Enable mouse interaction
-                button.setInteractive({
-                    useHandCursor: true
-                });
-
-                // Mouse hover
-                button.on('pointerover', () => {
-                    if (!this.isActive) return;
-
-                    this.selectButton(index);
-                });
-
-                // Mouse click
-                button.on('pointerdown', () => {
-                    if (!this.isActive) return;
-
-                    this.pressButton(index);
-                });
-
-                // Store button information
-                this.buttons.push({
-                    ...definition,
-                    sprite: button,
-                    originalX: x,
-                    originalY: y,
-                    originalScale: scale
-                });
-
-                // Include button in terminal overlay
-                this.elements.push(button);
-
-                // Only display through UI camera
-                scene.cameras.main.ignore(button);
             }
+
+            const position = this.getImagePosition(
+                definition.x,
+                definition.y
+            );
+
+            const button = scene.add.image(
+                position.x,
+                position.y,
+                'terminalPanel',
+                frameName
+            );
+
+            button.setScale(scale);
+
+            button.setInteractive({
+                useHandCursor: true
+            });
+
+            // Mouse hover
+            button.on('pointerover', () => {
+                if (!this.isActive) return;
+
+                this.selectButton(index);
+            });
+
+            // Mouse click
+            button.on('pointerdown', () => {
+                if (!this.isActive) return;
+
+                this.pressButton(index);
+            });
+
+            this.buttons.push({
+                ...definition,
+                sprite: button,
+                originalX: position.x,
+                originalY: position.y,
+                originalScale: scale
+            });
+
+            this.registerElement(button, 101);
+        });
+    }
+
+    // Create six symbol display slots
+    createSlots() {
+        const scene = this.scene;
+        const scale = this.terminalImage.scaleX;
+
+        this.slotPositions.forEach(position => {
+            const screenPosition = this.getImagePosition(
+                position.x,
+                position.y
+            );
+
+            const slotText = scene.add.text(
+                screenPosition.x,
+                screenPosition.y,
+                '',
+                {
+                    fontFamily: 'Arial, sans-serif',
+                    fontSize: `${Math.round(78 * scale)}px`,
+                    color: '#a8e66c',
+                    fontStyle: 'bold'
+                }
+            ).setOrigin(0.5);
+
+            // Green illuminated effect
+            slotText.setShadow(
+                0,
+                0,
+                '#79ff36',
+                8,
+                false,
+                true
+            );
+
+            this.slotTexts.push(slotText);
+
+            this.registerElement(slotText, 103);
+        });
+    }
+
+    // Create terminal status display
+    createStatusDisplay() {
+        const scene = this.scene;
+        const scale = this.terminalImage.scaleX;
+
+        const position = this.getImagePosition(768, 288);
+
+        // Cover the original static status message
+        this.statusBackground = this.registerElement(
+            scene.add.rectangle(
+                position.x,
+                position.y,
+                540 * scale,
+                48 * scale,
+                0x10190d
+            ),
+            102
+        );
+
+        this.statusText = scene.add.text(
+            position.x,
+            position.y,
+            'ENTER SYMBOL SEQUENCE',
+            {
+                fontFamily: 'monospace',
+                fontSize: `${Math.round(30 * scale)}px`,
+                color: '#a8e66c',
+                fontStyle: 'bold'
+            }
+        ).setOrigin(0.5);
+
+        this.statusText.setShadow(
+            0,
+            0,
+            '#79ff36',
+            5,
+            false,
+            true
+        );
+
+        this.registerElement(this.statusText, 103);
+    }
+
+    // Update terminal status message
+    setStatus(message, color = '#a8e66c') {
+        this.statusText.setText(message);
+        this.statusText.setColor(color);
+
+        this.statusText.setShadow(
+            0,
+            0,
+            color,
+            5,
+            false,
+            true
         );
     }
 
@@ -351,13 +381,11 @@ export default class TerminalSystem {
         this.selectedButton = index;
 
         this.buttons.forEach((button, buttonIndex) => {
-
             if (buttonIndex === index) {
                 button.sprite.setTint(0xffddbb);
             } else {
                 button.sprite.clearTint();
             }
-
         });
     }
 
@@ -366,11 +394,8 @@ export default class TerminalSystem {
         let currentRow = 0;
         let currentColumn = 0;
 
-        // Find selected button's row and column
         this.buttonRows.forEach((row, rowIndex) => {
-            const column = row.indexOf(
-                this.selectedButton
-            );
+            const column = row.indexOf(this.selectedButton);
 
             if (column !== -1) {
                 currentRow = rowIndex;
@@ -378,7 +403,7 @@ export default class TerminalSystem {
             }
         });
 
-        // Navigate horizontally
+        // Horizontal navigation
         if (direction === 'left') {
             currentColumn--;
         }
@@ -387,7 +412,6 @@ export default class TerminalSystem {
             currentColumn++;
         }
 
-        // Horizontal wrap-around
         if (
             direction === 'left' ||
             direction === 'right'
@@ -395,14 +419,13 @@ export default class TerminalSystem {
             const row = this.buttonRows[currentRow];
 
             currentColumn =
-                (currentColumn + row.length) %
-                row.length;
+                (currentColumn + row.length) % row.length;
 
             this.selectButton(row[currentColumn]);
             return;
         }
 
-        // Navigate vertically
+        // Vertical navigation
         let targetRow = currentRow;
 
         if (direction === 'up') {
@@ -413,17 +436,13 @@ export default class TerminalSystem {
             targetRow++;
         }
 
-        // Vertical wrap-around
         targetRow =
             (targetRow + this.buttonRows.length) %
             this.buttonRows.length;
 
-        // Find the closest horizontal button
-        const currentX =
-            this.buttons[this.selectedButton].x;
+        const currentX = this.buttons[this.selectedButton].x;
 
-        const targetButtons =
-            this.buttonRows[targetRow];
+        const targetButtons = this.buttonRows[targetRow];
 
         let closestButton = targetButtons[0];
         let closestDistance = Infinity;
@@ -442,20 +461,176 @@ export default class TerminalSystem {
         this.selectButton(closestButton);
     }
 
-    // Shared mouse and keyboard button action
+    // Shared mouse and keyboard action
     pressButton(index) {
         if (!this.isActive) return;
         if (!this.buttons[index]) return;
+
+        // Lock puzzle after successful submission
+        if (this.isSolved) return;
 
         this.selectButton(index);
         this.animateButton(index);
 
         const button = this.buttons[index];
 
-        // Temporary testing output
-        console.log('Button pressed:', button.id);
+        switch (button.id) {
+            case 'delete':
+                this.deleteSymbol();
+                break;
 
-        // Puzzle functionality will be added here
+            case 'reset':
+                this.resetSequence();
+                break;
+
+            case 'submit':
+                this.submitSequence();
+                break;
+
+            default:
+                this.addSymbol(button.id);
+                break;
+        }
+    }
+
+    // Add symbol to sequence
+    addSymbol(symbolId) {
+        if (this.selectedSymbols.length >= this.maxSymbols) {
+            this.setStatus(
+                'SEQUENCE FULL',
+                '#e4bd65'
+            );
+
+            return;
+        }
+
+        this.selectedSymbols.push(symbolId);
+
+        this.updateSlots();
+
+        this.setStatus(
+            `SYMBOLS ENTERED: ${this.selectedSymbols.length}/6`
+        );
+    }
+
+    // Delete last symbol
+    deleteSymbol() {
+        this.selectedSymbols.pop();
+
+        this.updateSlots();
+
+        this.setStatus(
+            `SYMBOLS ENTERED: ${this.selectedSymbols.length}/6`
+        );
+    }
+
+    // Reset all symbols
+    resetSequence() {
+        this.selectedSymbols = [];
+
+        this.updateSlots();
+
+        this.setStatus('ENTER SYMBOL SEQUENCE');
+    }
+
+    // Display selected symbols
+    updateSlots() {
+        this.slotTexts.forEach((slotText, index) => {
+            const symbolId = this.selectedSymbols[index];
+
+            const definition = this.buttonDefinitions.find(
+                button => button.id === symbolId
+            );
+
+            slotText.setText(
+                definition ? definition.symbol : ''
+            );
+
+            slotText.setColor('#a8e66c');
+        });
+    }
+
+    // Validate submitted sequence
+    submitSequence() {
+        // Require all six symbols
+        if (this.selectedSymbols.length !== this.maxSymbols) {
+            this.setStatus(
+                'INCOMPLETE SEQUENCE',
+                '#e4bd65'
+            );
+
+            this.flashStatus();
+
+            return;
+        }
+
+        // Compare entered symbols with correct answer
+        const isCorrect = this.correctSequence.every(
+            (symbol, index) =>
+                symbol === this.selectedSymbols[index]
+        );
+
+        if (isCorrect) {
+            this.accessGranted();
+        } else {
+            this.accessDenied();
+        }
+    }
+
+    // Correct answer
+    accessGranted() {
+        this.isSolved = true;
+
+        this.setStatus(
+            'ACCESS GRANTED',
+            '#79ff36'
+        );
+
+        this.slotTexts.forEach(slot => {
+            slot.setColor('#79ff36');
+        });
+
+        this.flashStatus();
+
+        console.log('Terminal puzzle solved');
+
+        // Notify GameScene for future door unlocking
+        this.scene.events.emit('terminalSolved');
+    }
+
+    // Incorrect answer
+    accessDenied() {
+        this.setStatus(
+            'ACCESS DENIED',
+            '#ff4141'
+        );
+
+        this.slotTexts.forEach(slot => {
+            slot.setColor('#ff4141');
+        });
+
+        this.flashStatus();
+
+        console.log('Incorrect terminal sequence');
+    }
+
+    // Flickering status feedback
+    flashStatus() {
+        this.scene.tweens.killTweensOf(this.statusText);
+
+        this.statusText.setAlpha(1);
+
+        this.scene.tweens.add({
+            targets: this.statusText,
+            alpha: 0.25,
+            duration: 120,
+            yoyo: true,
+            repeat: 2,
+
+            onComplete: () => {
+                this.statusText.setAlpha(1);
+            }
+        });
     }
 
     // Physical button press animation
@@ -466,10 +641,8 @@ export default class TerminalSystem {
 
         const sprite = button.sprite;
 
-        // Stop previous animations
         this.scene.tweens.killTweensOf(sprite);
 
-        // Restore original position
         sprite.setPosition(
             button.originalX,
             button.originalY
@@ -478,7 +651,6 @@ export default class TerminalSystem {
         sprite.setScale(button.originalScale);
         sprite.setAlpha(1);
 
-        // Press and release animation
         this.scene.tweens.add({
             targets: sprite,
 
@@ -497,9 +669,7 @@ export default class TerminalSystem {
                     button.originalY
                 );
 
-                sprite.setScale(
-                    button.originalScale
-                );
+                sprite.setScale(button.originalScale);
             }
         });
     }
@@ -525,10 +695,16 @@ export default class TerminalSystem {
             element.setAlpha(0);
         });
 
-        // Select first button by default
         this.selectButton(0);
 
-        // Fade-in animation
+        // Preserve existing puzzle progress
+        if (this.isSolved) {
+            this.setStatus(
+                'ACCESS GRANTED',
+                '#79ff36'
+            );
+        }
+
         this.scene.tweens.add({
             targets: this.elements,
             alpha: 1,
@@ -541,7 +717,6 @@ export default class TerminalSystem {
     close() {
         this.scene.tweens.killTweensOf(this.elements);
 
-        // Reset button appearance
         this.buttons.forEach(button => {
             button.sprite.clearTint();
 
@@ -550,12 +725,9 @@ export default class TerminalSystem {
                 button.originalY
             );
 
-            button.sprite.setScale(
-                button.originalScale
-            );
+            button.sprite.setScale(button.originalScale);
         });
 
-        // Hide terminal elements
         this.elements.forEach(element => {
             element.setVisible(false);
         });
@@ -567,8 +739,7 @@ export default class TerminalSystem {
     update() {
         if (!this.isActive) return;
 
-        const justDown =
-            Phaser.Input.Keyboard.JustDown;
+        const justDown = Phaser.Input.Keyboard.JustDown;
 
         // Close terminal
         if (
@@ -579,7 +750,7 @@ export default class TerminalSystem {
             return;
         }
 
-        // Arrow key navigation
+        // Arrow navigation
         if (justDown(this.keys.left)) {
             this.navigate('left');
         }
@@ -604,7 +775,7 @@ export default class TerminalSystem {
             this.pressButton(this.selectedButton);
         }
 
-        // Number key shortcuts
+        // Number shortcuts
         this.numberKeys.forEach((key, index) => {
             if (justDown(key)) {
                 this.pressButton(index);
