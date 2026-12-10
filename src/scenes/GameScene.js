@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import DialogueSystem from '../systems/DialogueSystem';
 import GraveSystem from '../systems/GraveSystem';
 import TerminalSystem from '../systems/TerminalSystem';
+import DoorSystem from '../systems/DoorSystem';
 
 export default class GameScene extends Phaser.Scene {
     constructor() {
@@ -43,6 +44,21 @@ export default class GameScene extends Phaser.Scene {
         this.load.tilemapTiledJSON(
             'graveyardMap',
             '/assets/maps/graveyard-v2.json'
+        );
+        // Exit door assets
+        this.load.image(
+            'doorLocked',
+            '/assets/puzzles/room01/doors/door_locked.png'
+        );
+
+        this.load.image(
+            'doorUnlocked',
+            '/assets/puzzles/room01/doors/door_unlocked.png'
+        );
+
+        this.load.image(
+            'doorOpen',
+            '/assets/puzzles/room01/doors/door_open.png'
         );
     }
 
@@ -257,6 +273,16 @@ export default class GameScene extends Phaser.Scene {
             this,
             interactionLayer
         );
+        // Create exit door system
+        this.doorSystem = new DoorSystem(
+            this,
+            interactionLayer,
+            map
+        );
+
+        // Keep players visually above the door patch
+        this.player1.setDepth(2);
+        this.player2.setDepth(2);
     }
 
     update() {
@@ -364,8 +390,6 @@ export default class GameScene extends Phaser.Scene {
         const pressedZ = Phaser.Input.Keyboard.JustDown(this.interact1);
 
         // Display interaction prompt
-
-        // Display interaction prompt
         const nearbyGrave = this.graveSystem.getNearbyGrave(
             this.player1
         );
@@ -373,16 +397,30 @@ export default class GameScene extends Phaser.Scene {
         const nearTerminal = this.terminalSystem.isNearby(
             this.player1
         );
+        // Detect exit door proximity
+        const nearDoor = this.doorSystem.isNearby(
+            this.player1
+        );
 
         // Display interaction prompt
         this.interactionText.setVisible(
-            nearTV || Boolean(nearbyGrave) || nearTerminal
+            nearTV ||
+            Boolean(nearbyGrave) ||
+            nearTerminal ||
+            nearDoor
         );
 
         if (nearTerminal) {
             this.interactionText.setText('[ Z ] Access terminal');
+
+        } else if (nearDoor) {
+            this.interactionText.setText(
+                this.doorSystem.getPrompt()
+            );
+
         } else if (nearbyGrave) {
             this.interactionText.setText('[ Z ] Inspect grave');
+
         } else {
             this.interactionText.setText('[ Z ] Interact');
         }
@@ -397,6 +435,37 @@ export default class GameScene extends Phaser.Scene {
             this.interactionText.setVisible(false);
 
             this.terminalSystem.open();
+
+            return;
+        }
+        // Interact with exit door
+        if (nearDoor && pressedZ) {
+            this.player1.setVelocity(0);
+            this.player2.setVelocity(0);
+
+            this.player1.anims.stop();
+            this.player2.anims.stop();
+
+            this.interactionText.setVisible(false);
+
+            // Door is locked
+            if (this.doorSystem.isLocked()) {
+                this.dialogue.start([
+                    'ACCESS DENIED.',
+                    'The security terminal controls this door.'
+                ], 'SECURITY SYSTEM');
+
+                return;
+            }
+
+            // Door is already open
+            if (this.doorSystem.isOpen()) {
+                console.log('Ready to enter Hallway 01');
+                return;
+            }
+
+            // Open unlocked door
+            this.doorSystem.open();
 
             return;
         }
