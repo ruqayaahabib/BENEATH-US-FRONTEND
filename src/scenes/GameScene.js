@@ -2,6 +2,7 @@
 import Phaser from 'phaser';
 import DialogueSystem from '../systems/DialogueSystem';
 import GraveSystem from '../systems/GraveSystem';
+import TerminalSystem from '../systems/TerminalSystem';
 
 export default class GameScene extends Phaser.Scene {
     constructor() {
@@ -171,35 +172,35 @@ export default class GameScene extends Phaser.Scene {
         );
 
         // Collisions
-const collisionLayer = map.getObjectLayer('Collision (approximate)');
+        const collisionLayer = map.getObjectLayer('Collision (approximate)');
 
-console.log('Total collisions:', collisionLayer.objects.length);
+        console.log('Total collisions:', collisionLayer.objects.length);
 
-collisionLayer.objects.forEach((object) => {
-    const wall = this.add.rectangle(
-        object.x + object.width / 2,
-        object.y + object.height / 2,
-        object.width,
-        object.height
-    );
+        collisionLayer.objects.forEach((object) => {
+            const wall = this.add.rectangle(
+                object.x + object.width / 2,
+                object.y + object.height / 2,
+                object.width,
+                object.height
+            );
 
-    this.physics.add.existing(wall, true);
+            this.physics.add.existing(wall, true);
 
-    this.physics.add.collider(this.player1, wall);
-    this.physics.add.collider(this.player2, wall);
-});
+            this.physics.add.collider(this.player1, wall);
+            this.physics.add.collider(this.player2, wall);
+        });
 
-// Interactions
-const interactionLayer = map.getObjectLayer('Interactions');
+        // Interactions
+        const interactionLayer = map.getObjectLayer('Interactions');
 
-console.log(
-    'Interaction objects:',
-    interactionLayer.objects.map(obj => obj.name)
-);
+        console.log(
+            'Interaction objects:',
+            interactionLayer.objects.map(obj => obj.name)
+        );
 
-const tv = interactionLayer.objects.find(
-    object => object.name === 'TV'
-);
+        const tv = interactionLayer.objects.find(
+            object => object.name === 'TV'
+        );
 
         // TV interaction zone
         this.tvZone = this.add.zone(
@@ -248,27 +249,45 @@ const tv = interactionLayer.objects.find(
         // Main camera ignores dialogue
         this.cameras.main.ignore(this.dialogue.elements);
         // Create grave interaction system
-this.graveSystem = new GraveSystem(
-    this,
-    interactionLayer
-);
+        this.graveSystem = new GraveSystem(
+            this,
+            interactionLayer
+        );
+        this.terminalSystem = new TerminalSystem(
+            this,
+            interactionLayer
+        );
     }
 
     update() {
+        // Lock movement during terminal interaction
+        if (this.terminalSystem.isActive) {
+            this.player1.setVelocity(0);
+            this.player1.anims.stop();
+
+            this.player2.setVelocity(0);
+            this.player2.anims.stop();
+
+            this.interactionText.setVisible(false);
+
+            this.terminalSystem.update();
+
+            return;
+        }
         // Lock movement during grave inspection
-if (this.graveSystem.isActive) {
-    this.player1.setVelocity(0);
-    this.player1.anims.stop();
+        if (this.graveSystem.isActive) {
+            this.player1.setVelocity(0);
+            this.player1.anims.stop();
 
-    this.player2.setVelocity(0);
-    this.player2.anims.stop();
+            this.player2.setVelocity(0);
+            this.player2.anims.stop();
 
-    this.interactionText.setVisible(false);
+            this.interactionText.setVisible(false);
 
-    this.graveSystem.update();
+            this.graveSystem.update();
 
-    return;
-}
+            return;
+        }
         // Lock movement during dialogue
         if (this.dialogue.isActive) {
             this.player1.setVelocity(0);
@@ -345,36 +364,56 @@ if (this.graveSystem.isActive) {
         const pressedZ = Phaser.Input.Keyboard.JustDown(this.interact1);
 
         // Display interaction prompt
-// Detect nearby graves
-const nearbyGrave = this.graveSystem.getNearbyGrave(
-    this.player1
-);
 
-// Display interaction prompt
-this.interactionText.setVisible(
-    nearTV || Boolean(nearbyGrave)
-);
+        // Display interaction prompt
+        const nearbyGrave = this.graveSystem.getNearbyGrave(
+            this.player1
+        );
 
-if (nearbyGrave) {
-    this.interactionText.setText('[ Z ] Inspect grave');
-} else {
-    this.interactionText.setText('[ Z ] Interact');
-}
+        const nearTerminal = this.terminalSystem.isNearby(
+            this.player1
+        );
 
-// Open grave inspection
-if (nearbyGrave && pressedZ) {
-    this.player1.setVelocity(0);
-    this.player2.setVelocity(0);
+        // Display interaction prompt
+        this.interactionText.setVisible(
+            nearTV || Boolean(nearbyGrave) || nearTerminal
+        );
 
-    this.player1.anims.stop();
-    this.player2.anims.stop();
+        if (nearTerminal) {
+            this.interactionText.setText('[ Z ] Access terminal');
+        } else if (nearbyGrave) {
+            this.interactionText.setText('[ Z ] Inspect grave');
+        } else {
+            this.interactionText.setText('[ Z ] Interact');
+        }
+        // Open terminal
+        if (nearTerminal && pressedZ) {
+            this.player1.setVelocity(0);
+            this.player2.setVelocity(0);
 
-    this.interactionText.setVisible(false);
+            this.player1.anims.stop();
+            this.player2.anims.stop();
 
-    this.graveSystem.open(nearbyGrave);
+            this.interactionText.setVisible(false);
 
-    return;
-}
+            this.terminalSystem.open();
+
+            return;
+        }
+        // Open grave inspection
+        if (nearbyGrave && pressedZ) {
+            this.player1.setVelocity(0);
+            this.player2.setVelocity(0);
+
+            this.player1.anims.stop();
+            this.player2.anims.stop();
+
+            this.interactionText.setVisible(false);
+
+            this.graveSystem.open(nearbyGrave);
+
+            return;
+        }
         this.interactionText.setPosition(
             this.player1.x,
             this.player1.y - 30
