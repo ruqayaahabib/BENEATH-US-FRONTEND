@@ -6,6 +6,7 @@ import Homepage from "./pages/Homepage";
 import SignInPage from "./pages/SigninPage";
 import Dashboard from "./pages/Dashboard";
 import { logout } from "./services/authService";
+import GamePage from "./pages/GamePage";
 
 function App() {
   function  getUserFromToken (){
@@ -35,6 +36,7 @@ function App() {
           path="/dashboard"
           element={user ? <Dashboard user={user} /> : <Navigate to="/sign-in" />}
         />
+        <Route path="/game" element={<GamePage />} />
       </Routes>
     </div>
   );

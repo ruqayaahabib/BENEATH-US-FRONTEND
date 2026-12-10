@@ -1,0 +1,53 @@
+import { useEffect, useRef } from 'react';
+import Phaser from 'phaser';
+import GameScene from '../scenes/GameScene';
+import Hallway01Scene from '../scenes/Hallway01Scene';
+
+export default function GamePage() {
+    const gameContainer = useRef(null);
+
+    useEffect(() => {
+        const config = {
+            type: Phaser.AUTO,
+            parent: gameContainer.current,
+            width: 768,
+            height: 512,
+            pixelArt: false,
+            antialias: true,
+            backgroundColor: '#151515',
+
+            scale: {
+                mode: Phaser.Scale.FIT,
+                autoCenter: Phaser.Scale.CENTER_BOTH
+            },
+
+            physics: {
+                default: 'arcade',
+                arcade: {
+                    gravity: { x: 0, y: 0 },
+                    debug: false
+                }
+            },
+
+            scene: [GameScene, Hallway01Scene]
+        };
+
+        const game = new Phaser.Game(config);
+
+        return () => {
+            game.destroy(true);
+        };
+    }, []);
+
+    return (
+        <div
+            ref={gameContainer}
+            style={{
+                width: '100%',
+                height: '100dvh',
+                overflow: 'hidden',
+                backgroundColor: '#151515'
+            }}
+        />
+    );
+}
