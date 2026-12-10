@@ -90,17 +90,18 @@ export default class DoorSystem {
 
     // Open unlocked door
     open() {
-        if (this.state !== 'unlocked') return false;
-        if (!this.sprite) return false;
-
-        this.state = 'open';
-
-        this.sprite.setTexture('doorOpen');
-
-        console.log('Exit door opened');
-
-        return true;
+    if (this.state !== 'unlocked' || !this.sprite) {
+        return false;
     }
+
+    this.state = 'open';
+
+    this.sprite.setTexture('doorOpen');
+
+    console.log('Exit door opened');
+
+    return true;
+}
 
     // Check whether door is locked
     isLocked() {
@@ -120,7 +121,6 @@ export default class DoorSystem {
 
             case 'unlocked':
                 return '[ Z ] Open door';
-
             case 'open':
                 return '[ Z ] Enter hallway';
 
