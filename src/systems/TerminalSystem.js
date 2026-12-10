@@ -114,8 +114,52 @@ export default class TerminalSystem {
             }
         ];
 
+        // Keyboard navigation layout
+        this.buttonRows = [
+            [0, 1, 2, 3],
+            [4, 5, 6, 7],
+            [8, 9, 10]
+        ];
+
         // Keyboard controls
-        this.closeKey = scene.input.keyboard.addKey('Z');
+        this.keys = scene.input.keyboard.addKeys({
+            up: 'UP',
+            down: 'DOWN',
+            left: 'LEFT',
+            right: 'RIGHT',
+
+            enter: 'ENTER',
+            space: 'SPACE',
+
+            close: 'Z',
+            escape: 'ESC',
+
+            delete: 'BACKSPACE',
+            reset: 'R',
+            submit: 'S',
+
+            one: 'ONE',
+            two: 'TWO',
+            three: 'THREE',
+            four: 'FOUR',
+            five: 'FIVE',
+            six: 'SIX',
+            seven: 'SEVEN',
+            eight: 'EIGHT'
+        });
+
+        this.closeKey = this.keys.close;
+
+        this.numberKeys = [
+            this.keys.one,
+            this.keys.two,
+            this.keys.three,
+            this.keys.four,
+            this.keys.five,
+            this.keys.six,
+            this.keys.seven,
+            this.keys.eight
+        ];
 
         // Find terminal object in Tiled
         const object = interactionLayer.objects.find(
@@ -172,14 +216,26 @@ export default class TerminalSystem {
 
         this.terminalImage.setScale(scale);
 
+        // Keyboard instructions
+        this.controlsText = scene.add.text(
+            width / 2,
+            height - 43,
+            '[ Arrows ] Navigate   [ Enter / Space ] Select',
+            {
+                fontFamily: 'monospace',
+                fontSize: '13px',
+                color: '#b8aaa0'
+            }
+        ).setOrigin(0.5);
+
         // Closing instructions
         this.closeText = scene.add.text(
             width / 2,
-            height - 25,
-            '[ Z ] Close terminal',
+            height - 22,
+            '[ Z / ESC ] Close terminal',
             {
                 fontFamily: 'monospace',
-                fontSize: '16px',
+                fontSize: '13px',
                 color: '#b8aaa0'
             }
         ).setOrigin(0.5);
@@ -188,6 +244,7 @@ export default class TerminalSystem {
         this.elements = [
             this.background,
             this.terminalImage,
+            this.controlsText,
             this.closeText
         ];
 
@@ -199,7 +256,6 @@ export default class TerminalSystem {
         // Prevent main camera from displaying UI
         scene.cameras.main.ignore(this.elements);
 
-        // Create individual terminal buttons
         this.createButtons();
     }
 
@@ -256,25 +312,18 @@ export default class TerminalSystem {
                     useHandCursor: true
                 });
 
-                // Hover effect
+                // Mouse hover
                 button.on('pointerover', () => {
                     if (!this.isActive) return;
 
-                    button.setTint(0xffddbb);
-
-                    this.selectedButton = index;
-                });
-
-                // Remove hover effect
-                button.on('pointerout', () => {
-                    button.clearTint();
+                    this.selectButton(index);
                 });
 
                 // Mouse click
                 button.on('pointerdown', () => {
                     if (!this.isActive) return;
 
-                    this.animateButton(index);
+                    this.pressButton(index);
                 });
 
                 // Store button information
@@ -295,6 +344,120 @@ export default class TerminalSystem {
         );
     }
 
+    // Highlight selected button
+    selectButton(index) {
+        if (!this.buttons[index]) return;
+
+        this.selectedButton = index;
+
+        this.buttons.forEach((button, buttonIndex) => {
+
+            if (buttonIndex === index) {
+                button.sprite.setTint(0xffddbb);
+            } else {
+                button.sprite.clearTint();
+            }
+
+        });
+    }
+
+    // Navigate between buttons
+    navigate(direction) {
+        let currentRow = 0;
+        let currentColumn = 0;
+
+        // Find selected button's row and column
+        this.buttonRows.forEach((row, rowIndex) => {
+            const column = row.indexOf(
+                this.selectedButton
+            );
+
+            if (column !== -1) {
+                currentRow = rowIndex;
+                currentColumn = column;
+            }
+        });
+
+        // Navigate horizontally
+        if (direction === 'left') {
+            currentColumn--;
+        }
+
+        if (direction === 'right') {
+            currentColumn++;
+        }
+
+        // Horizontal wrap-around
+        if (
+            direction === 'left' ||
+            direction === 'right'
+        ) {
+            const row = this.buttonRows[currentRow];
+
+            currentColumn =
+                (currentColumn + row.length) %
+                row.length;
+
+            this.selectButton(row[currentColumn]);
+            return;
+        }
+
+        // Navigate vertically
+        let targetRow = currentRow;
+
+        if (direction === 'up') {
+            targetRow--;
+        }
+
+        if (direction === 'down') {
+            targetRow++;
+        }
+
+        // Vertical wrap-around
+        targetRow =
+            (targetRow + this.buttonRows.length) %
+            this.buttonRows.length;
+
+        // Find the closest horizontal button
+        const currentX =
+            this.buttons[this.selectedButton].x;
+
+        const targetButtons =
+            this.buttonRows[targetRow];
+
+        let closestButton = targetButtons[0];
+        let closestDistance = Infinity;
+
+        targetButtons.forEach(index => {
+            const distance = Math.abs(
+                this.buttons[index].x - currentX
+            );
+
+            if (distance < closestDistance) {
+                closestDistance = distance;
+                closestButton = index;
+            }
+        });
+
+        this.selectButton(closestButton);
+    }
+
+    // Shared mouse and keyboard button action
+    pressButton(index) {
+        if (!this.isActive) return;
+        if (!this.buttons[index]) return;
+
+        this.selectButton(index);
+        this.animateButton(index);
+
+        const button = this.buttons[index];
+
+        // Temporary testing output
+        console.log('Button pressed:', button.id);
+
+        // Puzzle functionality will be added here
+    }
+
     // Physical button press animation
     animateButton(index) {
         const button = this.buttons[index];
@@ -313,6 +476,7 @@ export default class TerminalSystem {
         );
 
         sprite.setScale(button.originalScale);
+        sprite.setAlpha(1);
 
         // Press and release animation
         this.scene.tweens.add({
@@ -338,9 +502,6 @@ export default class TerminalSystem {
                 );
             }
         });
-
-        // Temporary testing output
-        console.log('Button pressed:', button.id);
     }
 
     // Detect player proximity
@@ -363,6 +524,9 @@ export default class TerminalSystem {
             element.setVisible(true);
             element.setAlpha(0);
         });
+
+        // Select first button by default
+        this.selectButton(0);
 
         // Fade-in animation
         this.scene.tweens.add({
@@ -391,7 +555,7 @@ export default class TerminalSystem {
             );
         });
 
-        // Hide all terminal elements
+        // Hide terminal elements
         this.elements.forEach(element => {
             element.setVisible(false);
         });
@@ -403,12 +567,63 @@ export default class TerminalSystem {
     update() {
         if (!this.isActive) return;
 
+        const justDown =
+            Phaser.Input.Keyboard.JustDown;
+
+        // Close terminal
         if (
-            Phaser.Input.Keyboard.JustDown(
-                this.closeKey
-            )
+            justDown(this.keys.close) ||
+            justDown(this.keys.escape)
         ) {
             this.close();
+            return;
+        }
+
+        // Arrow key navigation
+        if (justDown(this.keys.left)) {
+            this.navigate('left');
+        }
+
+        if (justDown(this.keys.right)) {
+            this.navigate('right');
+        }
+
+        if (justDown(this.keys.up)) {
+            this.navigate('up');
+        }
+
+        if (justDown(this.keys.down)) {
+            this.navigate('down');
+        }
+
+        // Press selected button
+        if (
+            justDown(this.keys.enter) ||
+            justDown(this.keys.space)
+        ) {
+            this.pressButton(this.selectedButton);
+        }
+
+        // Number key shortcuts
+        this.numberKeys.forEach((key, index) => {
+            if (justDown(key)) {
+                this.pressButton(index);
+            }
+        });
+
+        // DELETE shortcut
+        if (justDown(this.keys.delete)) {
+            this.pressButton(8);
+        }
+
+        // RESET shortcut
+        if (justDown(this.keys.reset)) {
+            this.pressButton(9);
+        }
+
+        // SUBMIT shortcut
+        if (justDown(this.keys.submit)) {
+            this.pressButton(10);
         }
     }
 }
