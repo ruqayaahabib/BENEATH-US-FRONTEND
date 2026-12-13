@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import DialogueSystem from '../systems/DialogueSystem';
 
 export default class MazeScene extends Phaser.Scene {
     constructor() {
@@ -6,7 +7,7 @@ export default class MazeScene extends Phaser.Scene {
     }
 
     preload() {
-        // Map data: spawn point, walls (collision), elevator, puzzle spots, gate
+        // Map data: spawn point, walls (collision), elevator, puzzle spots, gate, radio
         this.load.tilemapTiledJSON('mazeMap', '/assets/maps/maze.json');
 
         // The pixel-art maze picture (floor + walls only)
@@ -16,6 +17,7 @@ export default class MazeScene extends Phaser.Scene {
         this.load.spritesheet('mazeElevator', '/assets/maze/elevator.png', { frameWidth: 96, frameHeight: 88 });
         this.load.spritesheet('mazeGate', '/assets/maze/gate.png', { frameWidth: 24, frameHeight: 160 });
         this.load.spritesheet('mazeTerminal', '/assets/maze/terminal.png', { frameWidth: 32, frameHeight: 44 });
+        this.load.spritesheet('mazeRadio', '/assets/maze/radio.png', { frameWidth: 18, frameHeight: 16 });
         this.load.image('mazeConsole', '/assets/maze/console.png');
 
         // Characters (same as graveyard)
@@ -33,7 +35,7 @@ export default class MazeScene extends Phaser.Scene {
         const map = this.make.tilemap({ key: 'mazeMap' });
 
         // Keep all maze pixel art crisp (no blurry smoothing)
-        ['mazeHD', 'mazeElevator', 'mazeGate', 'mazeTerminal', 'mazeConsole'].forEach((key) => {
+        ['mazeHD', 'mazeElevator', 'mazeGate', 'mazeTerminal', 'mazeRadio', 'mazeConsole'].forEach((key) => {
             this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
         });
 
@@ -102,6 +104,28 @@ export default class MazeScene extends Phaser.Scene {
         // ---- Darkness + light around each character ----
         this.makeDarkness();
 
+        // ---- Interaction (same as room 1) ----
+        this.interact1 = this.input.keyboard.addKey('Z');
+
+        this.interactionText = this.add.text(0, 0, '[ Z ] Listen to radio', {
+            fontSize: '10px',
+            color: '#ffffff',
+            backgroundColor: '#000000',
+            padding: { x: 5, y: 3 }
+        });
+        this.interactionText.setOrigin(0.5);
+        this.interactionText.setDepth(1000001);       // above the darkness
+        this.interactionText.setVisible(false);
+
+        // UI camera (not zoomed) for the dialogue box, same as room 1
+        this.uiCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height);
+        this.uiCamera.setZoom(1);
+        this.uiCamera.ignore(this.children.list);
+
+        // The team's dialogue box (typewriter text, [ Z ] CONTINUE)
+        this.dialogue = new DialogueSystem(this);
+        this.cameras.main.ignore(this.dialogue.elements);
+
         this.map = map;
         this.spawn = spawn;
     }
@@ -113,7 +137,7 @@ export default class MazeScene extends Phaser.Scene {
         return box;
     }
 
-    // Elevator, gate, control panel and 4 puzzle terminals
+    // Elevator, gate, control panel, 4 puzzle terminals and the radio
     makeObjects(map) {
         const one = (layer) => map.getObjectLayer(layer).objects[0];
 
@@ -122,6 +146,7 @@ export default class MazeScene extends Phaser.Scene {
         this.anims.create({ key: 'elevator-close', frames: this.anims.generateFrameNumbers('mazeElevator', { start: 4, end: 0 }), frameRate: 8 });
         this.anims.create({ key: 'gate-open', frames: this.anims.generateFrameNumbers('mazeGate', { start: 0, end: 4 }), frameRate: 8 });
         this.anims.create({ key: 'gate-close', frames: this.anims.generateFrameNumbers('mazeGate', { start: 4, end: 0 }), frameRate: 8 });
+        this.anims.create({ key: 'radio-blink', frames: this.anims.generateFrameNumbers('mazeRadio', { start: 0, end: 1 }), frameRate: 2, repeat: -1 });
 
         // ---- Elevator (floor under it is in the maze picture) ----
         const e = one('Elevator');
@@ -152,6 +177,14 @@ export default class MazeScene extends Phaser.Scene {
             return t;
         });
 
+        // ---- Radio on the wall next to the gate (press Z near it, like the TV in room 1) ----
+        const r = one('Radio');
+        this.radio = this.add.sprite(r.x, r.y, 'mazeRadio', 0).setOrigin(0, 0).setDepth(2);
+        this.radio.play('radio-blink');
+
+        // Invisible area in front of the radio: stand here to use it
+        this.radioZone = this.add.zone(r.x + r.width / 2, r.y + r.height + 15, r.width + 40, 50);
+        this.physics.add.existing(this.radioZone, true);
     }
 
     openElevator() {
@@ -290,12 +323,55 @@ export default class MazeScene extends Phaser.Scene {
     }
 
     update() {
+        // Lock movement during dialogue (same as room 1)
+        if (this.dialogue.isActive) {
+            this.player1.setVelocity(0);
+            this.player1.anims.stop();
+            this.player2.setVelocity(0);
+            this.player2.anims.stop();
+
+            this.interactionText.setVisible(false);
+
+            // Z = next message
+            if (Phaser.Input.Keyboard.JustDown(this.interact1)) {
+                this.dialogue.next();
+            }
+
+            this.drawDarkness();
+            return;
+        }
+
         this.movePlayer(this.player1, this.cursors, 'player1');
         this.movePlayer(this.player2, this.wasd, 'player2');
 
         // Whoever is lower on the screen is drawn in front (feet position)
         this.player1.setDepth(this.player1.y + 20);
         this.player2.setDepth(this.player2.y + 20);
+
+        // ---- Radio ----
+        const nearRadio = this.physics.overlap(this.player1, this.radioZone);
+        const pressedZ = Phaser.Input.Keyboard.JustDown(this.interact1);
+
+        this.interactionText.setVisible(nearRadio);
+        this.interactionText.setPosition(this.player1.x, this.player1.y - 30);
+
+        if (nearRadio && pressedZ) {
+            this.player1.setVelocity(0);
+            this.player2.setVelocity(0);
+            this.player1.anims.stop();
+            this.player2.anims.stop();
+            this.interactionText.setVisible(false);
+
+            // One message at a time. Change these to your team's rules later.
+            this.dialogue.start([
+                'You made it this far. Well done.',
+                'Find the 4 puzzle terminals hidden in the maze.',
+                'Solve each one to get an item.',
+                'Bring the items to the control panel in the centre.',
+                'Then the elevator will open.',
+                'Stay together. The dark is not safe.'
+            ], 'RADIO');
+        }
 
         // Light follows the players
         this.drawDarkness();
