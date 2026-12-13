@@ -84,6 +84,9 @@ export default class MazeScene extends Phaser.Scene {
             this.game.canvas.style.imageRendering = '';
         });
 
+        // ---- Darkness + light around each character ----
+        this.makeDarkness();
+
         this.map = map;
         this.spawn = spawn;
     }
@@ -93,6 +96,69 @@ export default class MazeScene extends Phaser.Scene {
         const box = this.add.zone(x + width / 2, y + height / 2, width, height);
         this.walls.add(box);
         return box;
+    }
+
+    // Makes a dark layer that covers the whole screen.
+    // Every frame we cut a soft, glowing hole around each player.
+    makeDarkness() {
+        const cam = this.cameras.main;
+
+        // How dark the maze is (0 = no dark, 1 = pitch black)
+        this.darkAmount = 0.93;
+
+        // Size of the light circle around each player
+        this.lightRadius = 190;
+
+        // A canvas the size of the game screen that we draw the darkness on
+        this.darkTexture = this.textures.createCanvas('mazeDarkness', cam.width, cam.height);
+
+        // On top of everything, stuck to the screen
+        this.darkness = this.add.image(cam.width / 2, cam.height / 2, 'mazeDarkness')
+            .setScrollFactor(0)
+            .setScale(1 / cam.zoom)
+            .setDepth(1000000);
+
+        // Remove the canvas when leaving the maze
+        this.events.once('shutdown', () => {
+            this.textures.remove('mazeDarkness');
+        });
+    }
+
+    // Redraws the darkness with light holes at the players' positions
+    drawDarkness() {
+        const cam = this.cameras.main;
+        const ctx = this.darkTexture.context;
+        const w = cam.width;
+        const h = cam.height;
+
+        // 1. Fill the whole screen with darkness
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = `rgba(0, 0, 0, ${this.darkAmount})`;
+        ctx.fillRect(0, 0, w, h);
+
+        // 2. Cut a soft round hole around each player
+        ctx.globalCompositeOperation = 'destination-out';
+
+        [this.player1, this.player2].forEach((player) => {
+            const x = (player.x - cam.worldView.x) * cam.zoom;
+            const y = (player.y - cam.worldView.y) * cam.zoom;
+
+            const glow = ctx.createRadialGradient(x, y, 0, x, y, this.lightRadius);
+            glow.addColorStop(0, 'rgba(0, 0, 0, 1)');
+            glow.addColorStop(0.5, 'rgba(0, 0, 0, 0.8)');
+            glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(x, y, this.lightRadius, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        ctx.globalCompositeOperation = 'source-over';
+
+        // 3. Send the new drawing to the game
+        this.darkTexture.refresh();
     }
 
     // Walking animations (skips any the graveyard already made)
@@ -146,5 +212,8 @@ export default class MazeScene extends Phaser.Scene {
         // Whoever is lower on the screen is drawn in front (feet position)
         this.player1.setDepth(this.player1.y + 20);
         this.player2.setDepth(this.player2.y + 20);
+
+        // Light follows the players
+        this.drawDarkness();
     }
 }
