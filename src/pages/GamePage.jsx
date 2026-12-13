@@ -30,7 +30,7 @@ export default function GamePage() {
                 }
             },
 
-            scene: [GameScene, Hallway01Scene, LaboratoryScene]
+            scene: [LaboratoryScene, GameScene, Hallway01Scene]
         };
 
         const game = new Phaser.Game(config);
