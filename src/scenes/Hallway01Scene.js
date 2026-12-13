@@ -6,11 +6,19 @@ export default class Hallway01Scene extends Phaser.Scene {
     }
 
     preload() {
+        // Hallway background
         this.load.image(
             'hallway01',
             '/assets/maps/Hallway01.png'
         );
 
+        // Tiled map
+        this.load.tilemapTiledJSON(
+            'hallway01Map',
+            '/assets/maps/hallway01.json'
+        );
+
+        // Player 1 spritesheet
         if (!this.textures.exists('player1')) {
             this.load.spritesheet(
                 'player1',
@@ -22,6 +30,7 @@ export default class Hallway01Scene extends Phaser.Scene {
             );
         }
 
+        // Player 2 spritesheet
         if (!this.textures.exists('player2')) {
             this.load.spritesheet(
                 'player2',
@@ -35,19 +44,25 @@ export default class Hallway01Scene extends Phaser.Scene {
     }
 
     create() {
-        // Hallway background
+        this.mapScale = 0.8;
+
+        // Load Tiled map data
+        const tiledMap = this.make.tilemap({
+            key: 'hallway01Map'
+        });
+
+        // Display hallway background
         const map = this.add.image(
             0,
             0,
             'hallway01'
         )
             .setOrigin(0, 0)
-            .setScale(0.8);
+            .setScale(this.mapScale);
 
         this.mapWidth = map.displayWidth;
         this.mapHeight = map.displayHeight;
 
-        // Hallway center
         const centerY = this.mapHeight / 2;
 
         // Player 1
@@ -74,7 +89,7 @@ export default class Hallway01Scene extends Phaser.Scene {
         this.player2.setOffset(14, 28);
         this.player2.setDepth(2);
 
-        // Create walking animations
+        // Walking animations
         this.createPlayerAnimations('player1');
         this.createPlayerAnimations('player2');
 
@@ -89,6 +104,9 @@ export default class Hallway01Scene extends Phaser.Scene {
         this.player1.setCollideWorldBounds(true);
         this.player2.setCollideWorldBounds(true);
 
+        // Load collisions from Tiled
+        this.createHallwayCollisions(tiledMap);
+
         // Camera boundaries
         this.cameras.main.setBounds(
             0,
@@ -99,7 +117,8 @@ export default class Hallway01Scene extends Phaser.Scene {
 
         // Keep camera vertically centered
         this.cameras.main.scrollY =
-            (this.mapHeight - this.cameras.main.height) / 2;
+            (this.mapHeight -
+                this.cameras.main.height) / 2;
 
         // Player 1 controls
         this.cursors =
@@ -123,7 +142,7 @@ export default class Hallway01Scene extends Phaser.Scene {
             }
         );
 
-        // Fade in when entering hallway
+        // Fade into hallway
         this.cameras.main.fadeIn(
             1000,
             0,
@@ -137,13 +156,14 @@ export default class Hallway01Scene extends Phaser.Scene {
             return;
         }
 
-        // Move both players
+        // Move Player 1
         this.movePlayer(
             this.player1,
             this.cursors,
             'player1'
         );
 
+        // Move Player 2
         this.movePlayer(
             this.player2,
             this.wasd,
@@ -154,6 +174,54 @@ export default class Hallway01Scene extends Phaser.Scene {
         this.cameras.main.scrollX =
             this.player1.x -
             this.cameras.main.width / 2;
+    }
+
+    // Create collisions from Tiled object layer
+    createHallwayCollisions(tiledMap) {
+        const collisionLayer =
+            tiledMap.getObjectLayer('Collision');
+
+        if (!collisionLayer) {
+            console.warn(
+                'Hallway Collision layer not found'
+            );
+
+            return;
+        }
+
+        console.log(
+            'Hallway collision objects:',
+            collisionLayer.objects.length
+        );
+
+        collisionLayer.objects.forEach(object => {
+            const wall = this.add.rectangle(
+                (object.x + object.width / 2)
+                    * this.mapScale,
+
+                (object.y + object.height / 2)
+                    * this.mapScale,
+
+                object.width * this.mapScale,
+
+                object.height * this.mapScale
+            );
+
+            // Create static physics body
+            this.physics.add.existing(wall, true);
+
+            // Player 1 collision
+            this.physics.add.collider(
+                this.player1,
+                wall
+            );
+
+            // Player 2 collision
+            this.physics.add.collider(
+                this.player2,
+                wall
+            );
+        });
     }
 
     // Reusable player movement
@@ -199,7 +267,7 @@ export default class Hallway01Scene extends Phaser.Scene {
         }
     }
 
-    // Reusable animation creation
+    // Reusable walking animations
     createPlayerAnimations(playerKey) {
         const directions = {
             down: [1, 0, 1, 2],
@@ -213,7 +281,6 @@ export default class Hallway01Scene extends Phaser.Scene {
                 const animationKey =
                     `${playerKey}-walk-${direction}`;
 
-                // Avoid recreating existing animations
                 if (this.anims.exists(animationKey)) {
                     return;
                 }
