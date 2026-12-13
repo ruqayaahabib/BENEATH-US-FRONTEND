@@ -6,11 +6,17 @@ export default class MazeScene extends Phaser.Scene {
     }
 
     preload() {
-        // Map data: spawn point and walls (collision)
+        // Map data: spawn point, walls (collision), elevator, puzzle spots, gate
         this.load.tilemapTiledJSON('mazeMap', '/assets/maps/maze.json');
 
         // The pixel-art maze picture (floor + walls only)
         this.load.image('mazeHD', '/assets/tilesets/maze_tiles.png');
+
+        // Objects (separate pictures so they can open / close / light up)
+        this.load.spritesheet('mazeElevator', '/assets/maze/elevator.png', { frameWidth: 96, frameHeight: 88 });
+        this.load.spritesheet('mazeGate', '/assets/maze/gate.png', { frameWidth: 24, frameHeight: 160 });
+        this.load.spritesheet('mazeTerminal', '/assets/maze/terminal.png', { frameWidth: 32, frameHeight: 44 });
+        this.load.image('mazeConsole', '/assets/maze/console.png');
 
         // Characters (same as graveyard)
         this.load.spritesheet('player1', '/assets/characters/player-1.png', {
@@ -26,8 +32,10 @@ export default class MazeScene extends Phaser.Scene {
     create() {
         const map = this.make.tilemap({ key: 'mazeMap' });
 
-        // Keep the maze pixel art crisp (no blurry smoothing)
-        this.textures.get('mazeHD').setFilter(Phaser.Textures.FilterMode.NEAREST);
+        // Keep all maze pixel art crisp (no blurry smoothing)
+        ['mazeHD', 'mazeElevator', 'mazeGate', 'mazeTerminal', 'mazeConsole'].forEach((key) => {
+            this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        });
 
         // Show the maze picture at the map's size
         this.add.image(0, 0, 'mazeHD')
@@ -57,13 +65,20 @@ export default class MazeScene extends Phaser.Scene {
             this.addWallBox(obj.x, obj.y, obj.width, obj.height);
         });
 
-        // Players can't walk through walls
+        // ---- Objects in the maze ----
+        this.makeObjects(map);
+
+        // Players can't walk through walls or objects
         this.physics.add.collider(this.player1, this.walls);
         this.physics.add.collider(this.player2, this.walls);
 
         // ---- Controls: arrows = Player 1, WASD = Player 2 ----
         this.cursors = this.input.keyboard.createCursorKeys();
         this.wasd = this.input.keyboard.addKeys({ up: 'W', down: 'S', left: 'A', right: 'D' });
+
+        // TEST KEYS (remove later): G = open/close gate, E = open/close elevator
+        this.input.keyboard.on('keydown-G', () => (this.gateOpen ? this.closeGate() : this.openGate()));
+        this.input.keyboard.on('keydown-E', () => (this.elevatorOpen ? this.closeElevator() : this.openElevator()));
 
         // ---- Keep players and camera inside the map ----
         this.physics.world.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
@@ -96,6 +111,75 @@ export default class MazeScene extends Phaser.Scene {
         const box = this.add.zone(x + width / 2, y + height / 2, width, height);
         this.walls.add(box);
         return box;
+    }
+
+    // Elevator, gate, control panel and 4 puzzle terminals
+    makeObjects(map) {
+        const one = (layer) => map.getObjectLayer(layer).objects[0];
+
+        // Animations for opening (closing = same frames backwards)
+        this.anims.create({ key: 'elevator-open', frames: this.anims.generateFrameNumbers('mazeElevator', { start: 0, end: 4 }), frameRate: 8 });
+        this.anims.create({ key: 'elevator-close', frames: this.anims.generateFrameNumbers('mazeElevator', { start: 4, end: 0 }), frameRate: 8 });
+        this.anims.create({ key: 'gate-open', frames: this.anims.generateFrameNumbers('mazeGate', { start: 0, end: 4 }), frameRate: 8 });
+        this.anims.create({ key: 'gate-close', frames: this.anims.generateFrameNumbers('mazeGate', { start: 4, end: 0 }), frameRate: 8 });
+
+        // ---- Elevator (floor under it is in the maze picture) ----
+        const e = one('Elevator');
+        this.elevator = this.add.sprite(e.x, e.y, 'mazeElevator', 0).setOrigin(0, 0);
+        this.elevator.setDepth(e.y + 56);               // players inside the elevator show in front
+        this.addWallBox(e.x, e.y, 14, 80);              // left side of the frame
+        this.addWallBox(e.x + 82, e.y, 14, 80);         // right side of the frame
+        this.addWallBox(e.x + 14, e.y, 68, 56);         // back wall
+        this.elevatorDoor = this.addWallBox(e.x + 14, e.y + 56, 68, 24);   // doors (solid while closed)
+        this.elevatorOpen = false;
+
+        // ---- Entrance gate ----
+        const g = one('Entrance');
+        this.gate = this.add.sprite(g.x, g.y, 'mazeGate', 0).setOrigin(0, 0).setDepth(2);
+        this.gateBox = this.addWallBox(g.x, g.y, g.width, g.height);
+        this.gateOpen = false;
+
+        // ---- Control panel in the middle ----
+        const c = one('Interactions');
+        this.centralPuzzle = this.add.image(c.x, c.y, 'mazeConsole').setOrigin(0, 0).setDepth(c.y + 30);
+        this.addWallBox(c.x, c.y + 10, 56, 26);
+
+        // ---- 4 puzzle terminals (frame 0 = waiting, frame 1 = done) ----
+        this.puzzleStations = map.getObjectLayer('PuzzleStations').objects.map((p) => {
+            const t = this.add.sprite(p.x, p.y, 'mazeTerminal', 0).setOrigin(0, 0).setDepth(p.y + 36);
+            t.name = p.name;
+            this.addWallBox(p.x + 1, p.y + 20, 30, 20);
+            return t;
+        });
+
+    }
+
+    openElevator() {
+        if (this.elevatorOpen) return;
+        this.elevatorOpen = true;
+        this.elevator.play('elevator-open');
+        this.elevatorDoor.body.enable = false;          // players can walk in
+    }
+
+    closeElevator() {
+        if (!this.elevatorOpen) return;
+        this.elevatorOpen = false;
+        this.elevator.play('elevator-close');
+        this.elevatorDoor.body.enable = true;
+    }
+
+    openGate() {
+        if (this.gateOpen) return;
+        this.gateOpen = true;
+        this.gate.play('gate-open');
+        this.gateBox.body.enable = false;
+    }
+
+    closeGate() {
+        if (!this.gateOpen) return;
+        this.gateOpen = false;
+        this.gate.play('gate-close');
+        this.gateBox.body.enable = true;
     }
 
     // Makes a dark layer that covers the whole screen.
