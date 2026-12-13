@@ -2,30 +2,21 @@ import Phaser from 'phaser';
 
 export default class MazeScene extends Phaser.Scene {
     constructor() {
-        // The name other rooms use to send players here
         super('MazeScene');
     }
 
     preload() {
-        // The maze map exported from Tiled
-        this.load.tilemapTiledJSON(
-            'mazeMap',
-            '/assets/maps/maze.json'
-        );
+        // Map data: spawn point and walls (collision)
+        this.load.tilemapTiledJSON('mazeMap', '/assets/maps/maze.json');
 
-        // The picture the maze tiles come from
-        this.load.image(
-            'mazeTiles',
-            '/assets/tilesets/maze_tiles.png'
-        );
+        // The pixel-art maze picture (floor + walls only)
+        this.load.image('mazeHD', '/assets/tilesets/maze_tiles.png');
 
-        // The two characters (same as the graveyard room)
-        // Each picture is a sheet of 48x48 frames for walking
+        // Characters (same as graveyard)
         this.load.spritesheet('player1', '/assets/characters/player-1.png', {
             frameWidth: 48,
             frameHeight: 48
         });
-
         this.load.spritesheet('player2', '/assets/characters/player-2.png', {
             frameWidth: 48,
             frameHeight: 48
@@ -33,116 +24,78 @@ export default class MazeScene extends Phaser.Scene {
     }
 
     create() {
-        // Keep the maze pixels sharp instead of blurry
-        // (only affects the maze picture, not other rooms)
-        this.textures
-            .get('mazeTiles')
-            .setFilter(Phaser.Textures.FilterMode.NEAREST);
-
-        // Build the map from maze.json
         const map = this.make.tilemap({ key: 'mazeMap' });
 
-        // Connect the tileset inside maze.json to our picture
-        const tileset = map.addTilesetImage(
-            map.tilesets[0].name,
-            'mazeTiles'
-        );
+        // Keep the maze pixel art crisp (no blurry smoothing)
+        this.textures.get('mazeHD').setFilter(Phaser.Textures.FilterMode.NEAREST);
 
-        // Draw every tile layer from Tiled, in the same order,
-        // and save them by name (we'll need door1 and door2 later)
-        this.layers = {};
+        // Show the maze picture at the map's size
+        this.add.image(0, 0, 'mazeHD')
+            .setOrigin(0, 0)
+            .setDisplaySize(map.widthInPixels, map.heightInPixels)
+            .setDepth(0);
 
-        map.layers.forEach((layerData) => {
-            this.layers[layerData.name] = map.createLayer(
-                layerData.name,
-                tileset,
-                0,
-                0
-            );
-        });
+        // ---- Spawn point (from Tiled) ----
+        const spawn = map.getObjectLayer('PlayerSpawns').objects
+            .find((obj) => obj.name === 'Entrance');
 
-        // Shows the layer names in the browser console (F12)
-        console.log('Maze layers:', Object.keys(this.layers));
+        // ---- Players ----
+        this.player1 = this.physics.add.sprite(spawn.x, spawn.y - 20, 'player1', 1);
+        this.player2 = this.physics.add.sprite(spawn.x - 60, spawn.y - 20, 'player2', 1);
 
-        // Find the spawn point from Tiled ("Entrance")
-        const spawnLayer = map.getObjectLayer('Player Spawn');
+        // Small feet hitbox (same as graveyard)
+        this.player1.setSize(20, 16).setOffset(14, 28);
+        this.player2.setSize(20, 16).setOffset(14, 28);
 
-        const spawn = spawnLayer.objects.find(
-            (obj) => obj.name === 'Entrance'
-        );
-
-        // Create the players near the entrance,
-        // one a little above the other
-        this.player1 = this.physics.add.sprite(
-            spawn.x - 30, spawn.y - 30, 'player1', 1
-        );
-        this.player2 = this.physics.add.sprite(
-            spawn.x - 30, spawn.y + 30, 'player2', 1
-        );
-
-        // Small hitbox at the feet, same numbers as the graveyard room
-        this.player1.setSize(20, 16);
-        this.player1.setOffset(14, 28);
-
-        this.player2.setSize(20, 16);
-        this.player2.setOffset(14, 28);
-
-        // Draw the players above all the map layers
-        this.player1.setDepth(10);
-        this.player2.setDepth(10);
-
-        // Walking animations (only made if they don't exist yet)
         this.makeWalkAnims('player1');
         this.makeWalkAnims('player2');
 
-        // Keyboard controls
-        // Player 1 = arrow keys, Player 2 = W A S D (same as graveyard)
-        this.cursors = this.input.keyboard.createCursorKeys();
+        // ---- Walls: invisible boxes from the "Collision" layer ----
+        this.walls = this.physics.add.staticGroup();
 
-        this.wasd = this.input.keyboard.addKeys({
-            up: 'W',
-            down: 'S',
-            left: 'A',
-            right: 'D'
+        map.getObjectLayer('Collision').objects.forEach((obj) => {
+            this.addWallBox(obj.x, obj.y, obj.width, obj.height);
         });
 
-        // Keep players inside the map
-        this.physics.world.setBounds(
-            0, 0, map.widthInPixels, map.heightInPixels
-        );
+        // Players can't walk through walls
+        this.physics.add.collider(this.player1, this.walls);
+        this.physics.add.collider(this.player2, this.walls);
 
+        // ---- Controls: arrows = Player 1, WASD = Player 2 ----
+        this.cursors = this.input.keyboard.createCursorKeys();
+        this.wasd = this.input.keyboard.addKeys({ up: 'W', down: 'S', left: 'A', right: 'D' });
+
+        // ---- Keep players and camera inside the map ----
+        this.physics.world.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
         this.player1.setCollideWorldBounds(true);
         this.player2.setCollideWorldBounds(true);
 
-        // Camera setup
-        this.cameras.main.setBounds(
-            0, 0, map.widthInPixels, map.heightInPixels
-        );
+        this.cameras.main.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
 
-        // 1.5 = less stretched, less blurry. Try 2 if you want bigger.
+        // Zoom 2 = every pixel exactly 2x2 on screen = crisp
         this.cameras.main.setZoom(2);
         this.cameras.main.roundPixels = true;
+        this.cameras.main.startFollow(this.player1, true);
 
-        // Camera follows Player 1 (same as graveyard)
-        this.cameras.main.startFollow(this.player1);
-
-        // Stop the browser from blurring the game when it stretches
-        // it to fit the screen. Pixels stay sharp and square.
+        // Stop the browser blurring the game when it stretches it.
+        // Put it back to normal when leaving the maze so other rooms don't change.
         this.game.canvas.style.imageRendering = 'pixelated';
-
-        // When players leave the maze, put it back to normal
-        // so the other rooms look exactly like before.
         this.events.once('shutdown', () => {
             this.game.canvas.style.imageRendering = '';
         });
 
-        // Save these for the next steps
         this.map = map;
         this.spawn = spawn;
     }
 
-    // Makes the 4 walking animations for one player,
-    // using the same frames as the graveyard room
+    // An invisible solid box (x, y = top-left corner, like in Tiled)
+    addWallBox(x, y, width, height) {
+        const box = this.add.zone(x + width / 2, y + height / 2, width, height);
+        this.walls.add(box);
+        return box;
+    }
+
+    // Walking animations (skips any the graveyard already made)
     makeWalkAnims(key) {
         const directions = {
             down: [1, 0, 1, 2],
@@ -153,8 +106,6 @@ export default class MazeScene extends Phaser.Scene {
 
         Object.entries(directions).forEach(([dir, frames]) => {
             const animKey = `${key}-walk-${dir}`;
-
-            // Skip if this animation was already made by another room
             if (this.anims.exists(animKey)) return;
 
             this.anims.create({
@@ -166,36 +117,34 @@ export default class MazeScene extends Phaser.Scene {
         });
     }
 
-    // Moves one player based on its 4 keys
+    // Move one player with its 4 keys
     movePlayer(player, keys, key) {
-        const speed = 100; // same speed as graveyard
-
+        const speed = 100;
         player.setVelocity(0);
 
         if (keys.left.isDown) {
             player.setVelocityX(-speed);
             player.play(`${key}-walk-left`, true);
-
         } else if (keys.right.isDown) {
             player.setVelocityX(speed);
             player.play(`${key}-walk-right`, true);
-
         } else if (keys.up.isDown) {
             player.setVelocityY(-speed);
             player.play(`${key}-walk-up`, true);
-
         } else if (keys.down.isDown) {
             player.setVelocityY(speed);
             player.play(`${key}-walk-down`, true);
-
         } else {
             player.anims.stop();
         }
     }
 
-    // Runs every frame
     update() {
         this.movePlayer(this.player1, this.cursors, 'player1');
         this.movePlayer(this.player2, this.wasd, 'player2');
+
+        // Whoever is lower on the screen is drawn in front (feet position)
+        this.player1.setDepth(this.player1.y + 20);
+        this.player2.setDepth(this.player2.y + 20);
     }
 }
