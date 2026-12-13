@@ -29,7 +29,7 @@ export default function GamePage() {
                 }
             },
 
-            scene: [GameScene, Hallway01Scene]
+            scene: [Hallway01Scene, GameScene]
         };
 
         const game = new Phaser.Game(config);
