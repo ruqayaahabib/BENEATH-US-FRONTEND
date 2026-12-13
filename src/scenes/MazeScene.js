@@ -7,7 +7,7 @@ export default class MazeScene extends Phaser.Scene {
     }
 
     preload() {
-        // Map data: spawn point, walls (collision), elevator, puzzle spots, gate, radio
+        // Map data: spawn point, walls (collision), elevator, puzzle spots, entrance, radio
         this.load.tilemapTiledJSON('mazeMap', '/assets/maps/maze.json');
 
         // The pixel-art maze picture (floor + walls only)
@@ -15,8 +15,6 @@ export default class MazeScene extends Phaser.Scene {
 
         // Objects (separate pictures so they can open / close / light up)
         this.load.spritesheet('mazeElevator', '/assets/maze/elevator.png', { frameWidth: 96, frameHeight: 88 });
-        this.load.spritesheet('mazeGate', '/assets/maze/gate.png', { frameWidth: 24, frameHeight: 160 });
-        this.load.spritesheet('mazeTerminal', '/assets/maze/terminal.png', { frameWidth: 32, frameHeight: 44 });
         this.load.spritesheet('mazeRadio', '/assets/maze/radio.png', { frameWidth: 18, frameHeight: 16 });
         this.load.image('mazeConsole', '/assets/maze/console.png');
 
@@ -35,7 +33,7 @@ export default class MazeScene extends Phaser.Scene {
         const map = this.make.tilemap({ key: 'mazeMap' });
 
         // Keep all maze pixel art crisp (no blurry smoothing)
-        ['mazeHD', 'mazeElevator', 'mazeGate', 'mazeTerminal', 'mazeRadio', 'mazeConsole'].forEach((key) => {
+        ['mazeHD', 'mazeElevator', 'mazeRadio', 'mazeConsole'].forEach((key) => {
             this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
         });
 
@@ -78,8 +76,7 @@ export default class MazeScene extends Phaser.Scene {
         this.cursors = this.input.keyboard.createCursorKeys();
         this.wasd = this.input.keyboard.addKeys({ up: 'W', down: 'S', left: 'A', right: 'D' });
 
-        // TEST KEYS (remove later): G = open/close gate, E = open/close elevator
-        this.input.keyboard.on('keydown-G', () => (this.gateOpen ? this.closeGate() : this.openGate()));
+        // TEST KEY (remove later): E = open/close elevator
         this.input.keyboard.on('keydown-E', () => (this.elevatorOpen ? this.closeElevator() : this.openElevator()));
 
         // ---- Keep players and camera inside the map ----
@@ -137,15 +134,13 @@ export default class MazeScene extends Phaser.Scene {
         return box;
     }
 
-    // Elevator, gate, control panel, 4 puzzle terminals and the radio
+    // Elevator, control panel and the radio (+ saved spots for the entrance and 4 puzzles)
     makeObjects(map) {
         const one = (layer) => map.getObjectLayer(layer).objects[0];
 
         // Animations for opening (closing = same frames backwards)
         this.anims.create({ key: 'elevator-open', frames: this.anims.generateFrameNumbers('mazeElevator', { start: 0, end: 4 }), frameRate: 8 });
         this.anims.create({ key: 'elevator-close', frames: this.anims.generateFrameNumbers('mazeElevator', { start: 4, end: 0 }), frameRate: 8 });
-        this.anims.create({ key: 'gate-open', frames: this.anims.generateFrameNumbers('mazeGate', { start: 0, end: 4 }), frameRate: 8 });
-        this.anims.create({ key: 'gate-close', frames: this.anims.generateFrameNumbers('mazeGate', { start: 4, end: 0 }), frameRate: 8 });
         this.anims.create({ key: 'radio-blink', frames: this.anims.generateFrameNumbers('mazeRadio', { start: 0, end: 1 }), frameRate: 2, repeat: -1 });
 
         // ---- Elevator (floor under it is in the maze picture) ----
@@ -158,26 +153,18 @@ export default class MazeScene extends Phaser.Scene {
         this.elevatorDoor = this.addWallBox(e.x + 14, e.y + 56, 68, 24);   // doors (solid while closed)
         this.elevatorOpen = false;
 
-        // ---- Entrance gate ----
-        const g = one('Entrance');
-        this.gate = this.add.sprite(g.x, g.y, 'mazeGate', 0).setOrigin(0, 0).setDepth(2);
-        this.gateBox = this.addWallBox(g.x, g.y, g.width, g.height);
-        this.gateOpen = false;
+        // ---- Entrance door spot (new door picture will go here later) ----
+        this.entranceSpot = one('Entrance');
 
         // ---- Control panel in the middle ----
         const c = one('Interactions');
         this.centralPuzzle = this.add.image(c.x, c.y, 'mazeConsole').setOrigin(0, 0).setDepth(c.y + 30);
         this.addWallBox(c.x, c.y + 10, 56, 26);
 
-        // ---- 4 puzzle terminals (frame 0 = waiting, frame 1 = done) ----
-        this.puzzleStations = map.getObjectLayer('PuzzleStations').objects.map((p) => {
-            const t = this.add.sprite(p.x, p.y, 'mazeTerminal', 0).setOrigin(0, 0).setDepth(p.y + 36);
-            t.name = p.name;
-            this.addWallBox(p.x + 1, p.y + 20, 30, 20);
-            return t;
-        });
+        // ---- 4 puzzle spots (new puzzle pictures will go here later) ----
+        this.puzzleStations = map.getObjectLayer('PuzzleStations').objects;
 
-        // ---- Radio on the wall next to the gate (press Z near it, like the TV in room 1) ----
+        // ---- Radio on the wall next to the entrance (press Z near it, like the TV in room 1) ----
         const r = one('Radio');
         this.radio = this.add.sprite(r.x, r.y, 'mazeRadio', 0).setOrigin(0, 0).setDepth(2);
         this.radio.play('radio-blink');
@@ -199,20 +186,6 @@ export default class MazeScene extends Phaser.Scene {
         this.elevatorOpen = false;
         this.elevator.play('elevator-close');
         this.elevatorDoor.body.enable = true;
-    }
-
-    openGate() {
-        if (this.gateOpen) return;
-        this.gateOpen = true;
-        this.gate.play('gate-open');
-        this.gateBox.body.enable = false;
-    }
-
-    closeGate() {
-        if (!this.gateOpen) return;
-        this.gateOpen = false;
-        this.gate.play('gate-close');
-        this.gateBox.body.enable = true;
     }
 
     // Makes a dark layer that covers the whole screen.
