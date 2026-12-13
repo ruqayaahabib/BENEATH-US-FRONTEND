@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import LaboratoryUI from '../systems/LaboratoryUI';
 
 export default class LaboratoryScene extends Phaser.Scene {
 
@@ -25,6 +26,12 @@ export default class LaboratoryScene extends Phaser.Scene {
             'laboratoryMap',
             '/assets/maps/laboratory.json'
         );
+        // Laboratory puzzle assets
+        this.load.image('labTag', '/assets/puzzles/room02/tag.png');
+        this.load.image('labBoard', '/assets/puzzles/room02/board.png');
+        this.load.image('labDiary', '/assets/puzzles/room02/diary.png');
+        this.load.image('labAnalyzer', '/assets/puzzles/room02/analyzer.png');
+        this.load.image('labExit', '/assets/puzzles/room02/exit.png');
 
         // Player 1 spritesheet
         this.load.spritesheet(
@@ -49,6 +56,7 @@ export default class LaboratoryScene extends Phaser.Scene {
 
 
     create() {
+        this.laboratoryUI = new LaboratoryUI(this);
 
         // =========================
         // MAP AND BACKGROUND
@@ -95,6 +103,7 @@ export default class LaboratoryScene extends Phaser.Scene {
 
         this.player1.setSize(20, 16);
         this.player1.setOffset(14, 28);
+        this.player1.setScale(2);
 
 
         // Create Player 2
@@ -107,7 +116,7 @@ export default class LaboratoryScene extends Phaser.Scene {
 
         this.player2.setSize(20, 16);
         this.player2.setOffset(14, 28);
-
+        this.player2.setScale(2);
 
         // ------------------------------------
         // COLLISIONS
@@ -206,7 +215,7 @@ export default class LaboratoryScene extends Phaser.Scene {
 
         // ------------------------------------
         // CAMERA
-        this.cameras.main.setZoom(2);
+        this.cameras.main.setZoom(1);
 
         this.cameras.main.startFollow(this.player1);
 
@@ -228,6 +237,15 @@ export default class LaboratoryScene extends Phaser.Scene {
         // INTERACTION ZONES
         const interactionLayer = map.getObjectLayer('Interactions');
         this.interactions = interactionLayer?.objects ?? [];
+
+        // Map interaction names to popup images
+        this.popupImages = {
+            Corpse: 'labTag',
+            ResearchBoard: 'labBoard',
+            DoctorNotes: 'labDiary',
+            Analyzer: 'labAnalyzer',
+            Exit: 'labExit'
+        };
 
         // Z - Inspect clues
         this.inspectKey = this.input.keyboard.addKey('Z');
@@ -317,6 +335,23 @@ export default class LaboratoryScene extends Phaser.Scene {
         this.player1.setVelocity(0);
         this.player2.setVelocity(0);
 
+        // Pause player movement while a popup is open
+        if (this.laboratoryUI.isOpen) {
+
+            this.player1.anims.stop();
+            this.player2.anims.stop();
+
+            this.prompt1.setVisible(false);
+            this.prompt2.setVisible(false);
+
+            // E - Close popup
+            if (Phaser.Input.Keyboard.JustDown(this.interactKey)) {
+                this.laboratoryUI.close();
+            }
+
+            return;
+        }
+
         // ------------------------------------
         // PLAYER 1 MOVEMENT
         if (this.cursors.left.isDown) {
@@ -387,24 +422,22 @@ export default class LaboratoryScene extends Phaser.Scene {
         // ------------------------------------
         // Z - INSPECT CLUES
         if (Phaser.Input.Keyboard.JustDown(this.inspectKey)) {
-            if (nearby1 && nearby1.name !== 'Exit') {
-                console.log('Player 1 inspecting:', nearby1.name);
-            }
-            if (nearby2 && nearby2.name !== 'Exit') {
-                console.log('Player 2 inspecting:',nearby2.name);
+            const nearby = [nearby1, nearby2].find(
+                object => object && object.name !== 'Exit'
+            );
+            if (nearby) {
+                const imageKey = this.popupImages[nearby.name];
+                if (imageKey) {
+                    this.laboratoryUI.open(imageKey);
+                }
             }
         }
-
 
         // ------------------------------------
         // E - EXIT INTERACTION
         if (Phaser.Input.Keyboard.JustDown(this.interactKey)) {
-            if (nearby1?.name === 'Exit') {
-                console.log('Player 1 interacting with Exit');
-            }
-
-            if (nearby2?.name === 'Exit') {
-                console.log('Player 2 interacting with Exit');
+            if (nearby1?.name === 'Exit' || nearby2?.name === 'Exit') {
+                this.laboratoryUI.open('labExit');
             }
         }
     }
