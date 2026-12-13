@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import HallwayDialogueSystem from '../systems/HallwayDialogueSystem';
 
 export default class Hallway01Scene extends Phaser.Scene {
     constructor() {
@@ -106,6 +107,19 @@ export default class Hallway01Scene extends Phaser.Scene {
 
         // Load collisions from Tiled
         this.createHallwayCollisions(tiledMap);
+        // Load dialogue trigger zones from Tiled
+        const interactionLayer =
+            tiledMap.getObjectLayer('Interactions');
+
+        if (interactionLayer) {
+            this.hallwayDialogue = new HallwayDialogueSystem(
+                this,
+                interactionLayer,
+                this.mapScale
+            );
+        } else {
+            console.warn('Hallway Interactions layer not found');
+        }
 
         // Camera boundaries
         this.cameras.main.setBounds(
@@ -174,6 +188,14 @@ export default class Hallway01Scene extends Phaser.Scene {
         this.cameras.main.scrollX =
             this.player1.x -
             this.cameras.main.width / 2;
+
+        // Check automatic dialogue triggers
+        if (this.hallwayDialogue) {
+            this.hallwayDialogue.update(
+                this.player1,
+                this.player2
+            );
+        }
     }
 
     // Create collisions from Tiled object layer
@@ -197,10 +219,10 @@ export default class Hallway01Scene extends Phaser.Scene {
         collisionLayer.objects.forEach(object => {
             const wall = this.add.rectangle(
                 (object.x + object.width / 2)
-                    * this.mapScale,
+                * this.mapScale,
 
                 (object.y + object.height / 2)
-                    * this.mapScale,
+                * this.mapScale,
 
                 object.width * this.mapScale,
 

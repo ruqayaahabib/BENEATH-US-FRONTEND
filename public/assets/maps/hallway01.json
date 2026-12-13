@@ -185,20 +185,32 @@
                  "type":"",
                  "visible":true,
                  "width":56,
-                 "x":616.666666666667,
-                 "y":271.333333333333
+                 "x":434,
+                 "y":276.666666666667
                 }, 
                 {
-                 "height":194,
-                 "id":18,
+                 "height":250,
+                 "id":20,
                  "name":"Dialogue2",
                  "opacity":1,
                  "rotation":0,
                  "type":"",
                  "visible":true,
+                 "width":58.6667,
+                 "x":1126.66665,
+                 "y":259
+                }, 
+                {
+                 "height":250,
+                 "id":18,
+                 "name":"Dialogue3",
+                 "opacity":1,
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
                  "width":58.6666666666665,
-                 "x":1538,
-                 "y":326
+                 "x":1644.33333333333,
+                 "y":265.666666666667
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -207,7 +219,7 @@
          "y":0
         }],
  "nextlayerid":7,
- "nextobjectid":20,
+ "nextobjectid":21,
  "orientation":"orthogonal",
  "renderorder":"right-down",
  "tiledversion":"1.12.2",
