@@ -34,6 +34,18 @@ export default class BloodRoomAScene extends Phaser.Scene {
         this.cameraZoom = 1.5;
 
         this.interactionZones = [];
+        this.investigatedObjects = new Set();
+
+        this.requiredObjects = [
+            'TV',
+            'MedicalReport',
+            'BloodMonitor',
+            'PersonalMessage',
+            'Entrance',
+            'ExitDoor'
+        ];
+
+        this.currentInteraction = null;
 
         const tiledMap = this.make.tilemap({
             key: 'bloodRoomAMap'
@@ -164,6 +176,25 @@ export default class BloodRoomAScene extends Phaser.Scene {
                 Phaser.Input.Keyboard.JustDown(this.interactKey)
             ) {
                 this.dialogueSystem.next();
+
+                // Register investigation after dialogue closes
+                if (!this.dialogueSystem.isActive) {
+                    if (
+                        this.requiredObjects.includes(
+                            this.currentInteraction
+                        )
+                    ) {
+                        this.investigatedObjects.add(
+                            this.currentInteraction
+                        );
+
+                        console.log(
+                            `Investigation progress: ${this.investigatedObjects.size}/${this.requiredObjects.length}`
+                        );
+                    }
+
+                    this.currentInteraction = null;
+                }
             }
 
             return;
@@ -256,35 +287,57 @@ export default class BloodRoomAScene extends Phaser.Scene {
     }
 
     handleInteraction(name) {
+        this.currentInteraction = name;
+
         switch (name) {
             case 'TV':
                 this.dialogueSystem.start([
                     "Friendship is a beautiful thing when it costs you nothing.",
-
                     "Tonight, I ask you to put a price on yours.",
-
                     "You have been separated, but your lives remain connected.",
-
                     "You may bear the burden yourself, or place it upon your companion.",
-
                     "Choose carefully. Neither of you has been told the whole truth."
                 ], 'UNKNOWN');
                 break;
 
             case 'MedicalReport':
-                console.log('Medical report opened');
+                this.dialogueSystem.start([
+                    "CONFIDENTIAL - SUBJECT 01",
+                    "Maximum extraction tolerance: 60 units.",
+                    "Exceeding this threshold will result in irreversible system failure.",
+                    "This threshold applies to both subjects."
+                ], 'MEDICAL REPORT');
                 break;
 
             case 'BloodMonitor':
-                console.log('Blood monitor activated');
+                this.dialogueSystem.start([
+                    "Required collective contribution: 100 units.",
+                    "Current contribution: 0/100.",
+                    "Exit authorization: DENIED.",
+                    "Both subjects must activate their extraction terminals to initiate the procedure."
+                ], 'EXTRACTION SYSTEM');
                 break;
 
             case 'PersonalMessage':
-                console.log('Personal message opened');
+                this.dialogueSystem.start([
+                    "Your companion knows something you don't.",
+                    "Ask yourself why I chose to tell them and not you."
+                ], 'UNKNOWN');
                 break;
 
             case 'BloodChair':
-                console.log('Blood chair activated');
+                if (!this.canActivateBloodChair()) {
+                    this.dialogueSystem.start([
+                        "I should investigate the rest of the room before activating this thing."
+                    ], 'PLAYER 1');
+                } else {
+                    this.dialogueSystem.start([
+                        "SYSTEM READY.",
+                        "AWAITING SECOND SUBJECT..."
+                    ], 'EXTRACTION SYSTEM');
+
+                    console.log('Blood chair activation permitted');
+                }
                 break;
 
             case 'Entrance':
@@ -300,6 +353,11 @@ export default class BloodRoomAScene extends Phaser.Scene {
                 break;
         }
     }
+    canActivateBloodChair() {
+    return this.requiredObjects.every(
+        object => this.investigatedObjects.has(object)
+    );
+}
 
     movePlayer() {
         const speed = 100;
