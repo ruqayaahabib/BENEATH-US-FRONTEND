@@ -63,6 +63,18 @@ export default class GameScene extends Phaser.Scene {
 
     create() {
         this.isTransitioning = false;
+        // Mandatory exploration
+        this.investigatedObjects = new Set();
+
+        this.requiredObjects = [
+            'TV',
+            'Grave1',
+            'Grave2',
+            'Grave3',
+            'Grave4'
+        ];
+
+        this.currentInteraction = null;
 
         // Create tilemap
         const map = this.make.tilemap({
@@ -361,6 +373,7 @@ export default class GameScene extends Phaser.Scene {
         }
 
         // Grave inspection is active
+        // Grave inspection is active
         if (this.graveSystem.isActive) {
             this.stopPlayers();
 
@@ -368,9 +381,15 @@ export default class GameScene extends Phaser.Scene {
 
             this.graveSystem.update();
 
+            // Register investigation when inspection closes
+            if (!this.graveSystem.isActive) {
+                this.completeInvestigation();
+            }
+
             return;
         }
 
+        // Dialogue is active
         // Dialogue is active
         if (this.dialogue.isActive) {
             this.stopPlayers();
@@ -383,6 +402,10 @@ export default class GameScene extends Phaser.Scene {
                 )
             ) {
                 this.dialogue.next();
+
+                if (!this.dialogue.isActive) {
+                    this.completeInvestigation();
+                }
             }
 
             return;
@@ -530,10 +553,22 @@ export default class GameScene extends Phaser.Scene {
         }
 
         // Open terminal
+        // Open terminal
         if (nearTerminal && pressedZ) {
             this.stopPlayers();
 
             this.interactionText.setVisible(false);
+
+            if (!this.canAccessTerminal()) {
+                this.currentInteraction = null;
+
+                this.dialogue.start([
+                    "We should investigate the room first.",
+                    "There might be something we're missing."
+                ], 'PLAYER 1');
+
+                return;
+            }
 
             this.terminalSystem.open();
 
@@ -541,22 +576,26 @@ export default class GameScene extends Phaser.Scene {
         }
 
         // Open grave inspection
-        if (nearbyGrave && pressedZ) {
-            this.stopPlayers();
+        // Open grave inspection
+if (nearbyGrave && pressedZ) {
+    this.stopPlayers();
 
-            this.interactionText.setVisible(false);
+    this.interactionText.setVisible(false);
 
-            this.graveSystem.open(nearbyGrave);
+    // Track the current grave
+    this.currentInteraction = `Grave${nearbyGrave.id}`;
 
-            return;
-        }
+    this.graveSystem.open(nearbyGrave);
+
+    return;
+}
 
         // Start TV dialogue
         if (nearTV && pressedZ) {
             this.stopPlayers();
 
             this.interactionText.setVisible(false);
-
+            this.currentInteraction = 'TV';
             this.dialogue.start([
                 'You were not brought here by accident.',
                 'Every room has a purpose.',
@@ -565,7 +604,31 @@ export default class GameScene extends Phaser.Scene {
             ], 'UNKNOWN');
         }
     }
+    // Register completed investigation
+    completeInvestigation() {
+        if (
+            this.requiredObjects.includes(
+                this.currentInteraction
+            )
+        ) {
+            this.investigatedObjects.add(
+                this.currentInteraction
+            );
 
+            console.log(
+                `Investigation progress: ${this.investigatedObjects.size}/${this.requiredObjects.length}`
+            );
+        }
+
+        this.currentInteraction = null;
+    }
+
+    // Check terminal eligibility
+    canAccessTerminal() {
+        return this.requiredObjects.every(
+            object => this.investigatedObjects.has(object)
+        );
+    }
     // Stop both players
     stopPlayers() {
         this.player1.setVelocity(0);
