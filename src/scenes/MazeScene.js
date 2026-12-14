@@ -14,9 +14,14 @@ export default class MazeScene extends Phaser.Scene {
         this.load.image('mazeHD', '/assets/tilesets/maze_tiles.png');
 
         // Objects (separate pictures so they can open / close / light up)
-        this.load.spritesheet('mazeElevator', '/assets/maze/elevator.png', { frameWidth: 96, frameHeight: 88 });
-        this.load.spritesheet('mazeRadio', '/assets/maze/radio.png', { frameWidth: 18, frameHeight: 16 });
-        this.load.image('mazeConsole', '/assets/maze/console.png');
+        this.load.spritesheet('mazeElevator', '/assets/puzzles/maze/elevator.png', { frameWidth: 96, frameHeight: 88 });
+        this.load.spritesheet('mazeRadio', '/assets/puzzles/maze/radio.png', { frameWidth: 18, frameHeight: 16 });
+        this.load.image('mazeConsole', '/assets/puzzles/maze/console.png');
+
+        // Entrance door = the SAME door pictures as room 1 (no copies)
+        this.load.image('mazeDoorLockedSrc', '/assets/puzzles/room01/doors/door_locked.png');
+        this.load.image('mazeDoorUnlockedSrc', '/assets/puzzles/room01/doors/door_unlocked.png');
+        this.load.image('mazeDoorOpenSrc', '/assets/puzzles/room01/doors/door_open.png');
 
         // Characters (same as graveyard)
         this.load.spritesheet('player1', '/assets/characters/player-1.png', {
@@ -48,8 +53,9 @@ export default class MazeScene extends Phaser.Scene {
             .find((obj) => obj.name === 'Entrance');
 
         // ---- Players ----
-        this.player1 = this.physics.add.sprite(spawn.x, spawn.y - 20, 'player1', 1);
-        this.player2 = this.physics.add.sprite(spawn.x - 60, spawn.y - 20, 'player2', 1);
+        // (a bit to the left so they don't start inside the entrance door)
+        this.player1 = this.physics.add.sprite(spawn.x - 50, spawn.y - 20, 'player1', 1);
+        this.player2 = this.physics.add.sprite(spawn.x - 110, spawn.y - 20, 'player2', 1);
 
         // Small feet hitbox (same as graveyard)
         this.player1.setSize(20, 16).setOffset(14, 28);
@@ -76,7 +82,11 @@ export default class MazeScene extends Phaser.Scene {
         this.cursors = this.input.keyboard.createCursorKeys();
         this.wasd = this.input.keyboard.addKeys({ up: 'W', down: 'S', left: 'A', right: 'D' });
 
-        // TEST KEY (remove later): E = open/close elevator
+        // TEST KEYS (remove later): E = open/close elevator, G = change entrance door (locked -> unlocked -> open)
+        this.input.keyboard.on('keydown-G', () => {
+            const next = { locked: 'unlocked', unlocked: 'open', open: 'locked' };
+            this.setDoorState(next[this.doorState]);
+        });
         this.input.keyboard.on('keydown-E', () => (this.elevatorOpen ? this.closeElevator() : this.openElevator()));
 
         // ---- Keep players and camera inside the map ----
@@ -134,7 +144,7 @@ export default class MazeScene extends Phaser.Scene {
         return box;
     }
 
-    // Elevator, control panel and the radio (+ saved spots for the entrance and 4 puzzles)
+    // Elevator, control panel, entrance door and the radio (+ saved spots for 4 puzzles)
     makeObjects(map) {
         const one = (layer) => map.getObjectLayer(layer).objects[0];
 
@@ -153,8 +163,21 @@ export default class MazeScene extends Phaser.Scene {
         this.elevatorDoor = this.addWallBox(e.x + 14, e.y + 56, 68, 24);   // doors (solid while closed)
         this.elevatorOpen = false;
 
-        // ---- Entrance door spot (new door picture will go here later) ----
-        this.entranceSpot = one('Entrance');
+        // ---- Entrance door (same door as room 1) ----
+        // Cut the door out of its picture so our maze floor shows around it
+        this.makeCutDoor('mazeDoorLockedSrc', 'mazeDoorLocked');
+        this.makeCutDoor('mazeDoorUnlockedSrc', 'mazeDoorUnlocked');
+        this.makeCutDoor('mazeDoorOpenSrc', 'mazeDoorOpen');
+
+        const g = one('Entrance');
+        const doorX = g.x + g.width - 70;               // against the right edge
+        const doorY = g.y + g.height / 2 - 80;          // centred on the corridor
+        this.entranceDoor = this.add.image(doorX, doorY, 'mazeDoorLocked')
+            .setOrigin(0, 0)
+            .setDisplaySize(70, 160)
+            .setDepth(2);
+        this.doorBox = this.addWallBox(doorX + 10, doorY + 20, 60, 120);   // can't walk through the door
+        this.doorState = 'locked';
 
         // ---- Control panel in the middle ----
         const c = one('Interactions');
@@ -172,6 +195,32 @@ export default class MazeScene extends Phaser.Scene {
         // Invisible area in front of the radio: stand here to use it
         this.radioZone = this.add.zone(r.x + r.width / 2, r.y + r.height + 15, r.width + 40, 50);
         this.physics.add.existing(this.radioZone, true);
+    }
+
+    // Makes a copy of a door picture with only the door showing (the wall around it is cut away)
+    makeCutDoor(sourceKey, newKey) {
+        if (this.textures.exists(newKey)) return;      // already made (e.g. when the scene restarts)
+
+        const source = this.textures.get(sourceKey).getSourceImage();
+        const texture = this.textures.createCanvas(newKey, source.width, source.height);
+        const ctx = texture.context;
+
+        // Outline of the door (in pixels of the 140 x 320 door picture)
+        const outline = [[18, 117], [25, 103], [122, 20], [140, 18], [140, 305], [80, 300], [30, 262], [18, 251]];
+
+        ctx.beginPath();
+        outline.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+        ctx.closePath();
+        ctx.clip();
+        ctx.drawImage(source, 0, 0);
+        texture.refresh();
+    }
+
+    // Entrance door: 'locked' (red lights), 'unlocked' (green lights) or 'open'
+    setDoorState(state) {
+        const pictures = { locked: 'mazeDoorLocked', unlocked: 'mazeDoorUnlocked', open: 'mazeDoorOpen' };
+        this.doorState = state;
+        this.entranceDoor.setTexture(pictures[state]).setDisplaySize(70, 160);
     }
 
     openElevator() {
