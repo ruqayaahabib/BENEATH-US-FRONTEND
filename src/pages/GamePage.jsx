@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import Phaser from 'phaser';
 import GameScene from '../scenes/GameScene';
 import Hallway01Scene from '../scenes/Hallway01Scene';
+import BloodRoomAScene from '../scenes/BloodRoomAScene';
 
 export default function GamePage() {
     const gameContainer = useRef(null);
@@ -29,7 +30,10 @@ export default function GamePage() {
                 }
             },
 
-            scene: [GameScene, Hallway01Scene]
+            scene: [
+                BloodRoomAScene,
+                GameScene,
+                Hallway01Scene            ]
         };
 
         const game = new Phaser.Game(config);

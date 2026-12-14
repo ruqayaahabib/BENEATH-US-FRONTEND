@@ -1,0 +1,328 @@
+import Phaser from 'phaser';
+
+export default class BloodRoomAScene extends Phaser.Scene {
+    constructor() {
+        super('BloodRoomAScene');
+    }
+
+    preload() {
+        this.load.image(
+            'bloodRoomA',
+            '/assets/maps/BloodRoomA.png'
+        );
+
+        this.load.tilemapTiledJSON(
+            'bloodRoomAMap',
+            '/assets/maps/BloodRoomA.json'
+        );
+
+        if (!this.textures.exists('player1')) {
+            this.load.spritesheet(
+                'player1',
+                '/assets/characters/player-1.png',
+                {
+                    frameWidth: 48,
+                    frameHeight: 48
+                }
+            );
+        }
+    }
+
+    create() {
+        // Map settings
+        this.mapScale = 0.45;
+        this.cameraZoom = 1.5;
+
+        this.interactionZones = [];
+
+        const tiledMap = this.make.tilemap({
+            key: 'bloodRoomAMap'
+        });
+
+        // Background
+        const map = this.add.image(0, 0, 'bloodRoomA')
+            .setOrigin(0, 0)
+            .setScale(this.mapScale);
+
+        this.mapWidth = map.displayWidth;
+        this.mapHeight = map.displayHeight;
+
+        // Interaction layer
+        const interactionLayer =
+            tiledMap.getObjectLayer('Interactions');
+
+        // Find entrance
+        const entrance = interactionLayer.objects.find(
+            object => object.name === 'Entrance'
+        );
+
+        // Spawn player
+        this.player = this.physics.add.sprite(
+            (entrance.x + entrance.width / 2) * this.mapScale,
+            (entrance.y + entrance.height / 2) * this.mapScale,
+            'player1',
+            1
+        );
+
+        this.player.setSize(20, 16);
+        this.player.setOffset(14, 28);
+        this.player.setDepth(2);
+
+        // World boundaries
+        this.physics.world.setBounds(
+            0,
+            0,
+            this.mapWidth,
+            this.mapHeight
+        );
+
+        this.player.setCollideWorldBounds(true);
+
+        // Collisions
+        this.createCollisions(tiledMap);
+
+        // Interaction zones
+        this.createInteractionZones(interactionLayer);
+
+        // Animations
+        this.createPlayerAnimations();
+
+        // Camera
+        this.cameras.main.setBackgroundColor('#000000');
+
+        this.cameras.main.setBounds(
+            0,
+            0,
+            this.mapWidth,
+            this.mapHeight
+        );
+
+        this.cameras.main.setZoom(this.cameraZoom);
+
+        this.cameras.main.startFollow(
+            this.player,
+            true,
+            0.1,
+            0.1
+        );
+
+        // Controls
+        this.cursors = this.input.keyboard.createCursorKeys();
+
+        this.wasd = this.input.keyboard.addKeys({
+            up: 'W',
+            down: 'S',
+            left: 'A',
+            right: 'D'
+        });
+
+        this.interactKey =
+            this.input.keyboard.addKey('Z');
+
+        // Interaction prompt
+        this.interactionPrompt = this.add.text(
+            0,
+            0,
+            '',
+            {
+                fontFamily: 'monospace',
+                fontSize: '12px',
+                color: '#ffffff',
+                backgroundColor: '#000000',
+                padding: {
+                    x: 6,
+                    y: 4
+                }
+            }
+        )
+            .setOrigin(0.5)
+            .setDepth(10)
+            .setVisible(false);
+
+        this.cameras.main.fadeIn(1000, 0, 0, 0);
+    }
+
+    update() {
+        this.movePlayer();
+        this.checkInteractions();
+    }
+
+    createCollisions(tiledMap) {
+        const collisionLayer =
+            tiledMap.getObjectLayer('Collision');
+
+        if (!collisionLayer) {
+            console.warn('Collision layer not found');
+            return;
+        }
+
+        collisionLayer.objects.forEach(object => {
+            const wall = this.add.rectangle(
+                (object.x + object.width / 2) * this.mapScale,
+                (object.y + object.height / 2) * this.mapScale,
+                object.width * this.mapScale,
+                object.height * this.mapScale
+            );
+
+            this.physics.add.existing(wall, true);
+
+            this.physics.add.collider(
+                this.player,
+                wall
+            );
+        });
+
+        console.log(
+            'Collision objects:',
+            collisionLayer.objects.length
+        );
+    }
+
+    createInteractionZones(interactionLayer) {
+        interactionLayer.objects.forEach(object => {
+            const zone = this.add.zone(
+                (object.x + object.width / 2) * this.mapScale,
+                (object.y + object.height / 2) * this.mapScale,
+                object.width * this.mapScale,
+                object.height * this.mapScale
+            );
+
+            this.physics.add.existing(zone, true);
+
+            this.interactionZones.push({
+                name: object.name,
+                zone
+            });
+
+            console.log('Interaction loaded:', object.name);
+        });
+    }
+
+    checkInteractions() {
+        const nearby = this.interactionZones.find(
+            interaction =>
+                interaction.name !== 'Entrance' &&
+                this.physics.overlap(
+                    this.player,
+                    interaction.zone
+                )
+        );
+
+        const pressed = Phaser.Input.Keyboard.JustDown(
+            this.interactKey
+        );
+
+        if (!nearby) {
+            this.interactionPrompt.setVisible(false);
+            return;
+        }
+
+        this.interactionPrompt
+            .setText('[Z] Interact')
+            .setPosition(
+                this.player.x,
+                this.player.y - 30
+            )
+            .setVisible(true);
+
+        if (pressed) {
+            this.handleInteraction(nearby.name);
+        }
+    }
+
+    handleInteraction(name) {
+        switch (name) {
+            case 'TV':
+                console.log('TV activated');
+                break;
+
+            case 'MedicalReport':
+                console.log('Medical report opened');
+                break;
+
+            case 'BloodMonitor':
+                console.log('Blood monitor activated');
+                break;
+
+            case 'PersonalMessage':
+                console.log('Personal message opened');
+                break;
+
+            case 'BloodChair':
+                console.log('Blood chair activated');
+                break;
+
+            case 'ExitDoor':
+                console.log('Exit door is locked');
+                break;
+        }
+    }
+
+    movePlayer() {
+        const speed = 100;
+
+        this.player.setVelocity(0);
+
+        if (
+            this.cursors.left.isDown ||
+            this.wasd.left.isDown
+        ) {
+            this.player.setVelocityX(-speed);
+            this.player.anims.play('player1-walk-left', true);
+
+        } else if (
+            this.cursors.right.isDown ||
+            this.wasd.right.isDown
+        ) {
+            this.player.setVelocityX(speed);
+            this.player.anims.play('player1-walk-right', true);
+
+        } else if (
+            this.cursors.up.isDown ||
+            this.wasd.up.isDown
+        ) {
+            this.player.setVelocityY(-speed);
+            this.player.anims.play('player1-walk-up', true);
+
+        } else if (
+            this.cursors.down.isDown ||
+            this.wasd.down.isDown
+        ) {
+            this.player.setVelocityY(speed);
+            this.player.anims.play('player1-walk-down', true);
+
+        } else {
+            this.player.anims.stop();
+        }
+    }
+
+    createPlayerAnimations() {
+        const directions = {
+            down: [1, 0, 1, 2],
+            left: [4, 3, 4, 5],
+            right: [7, 6, 7, 8],
+            up: [10, 9, 10, 11]
+        };
+
+        Object.entries(directions).forEach(
+            ([direction, frames]) => {
+                const animationKey =
+                    `player1-walk-${direction}`;
+
+                if (this.anims.exists(animationKey)) {
+                    return;
+                }
+
+                this.anims.create({
+                    key: animationKey,
+                    frames: this.anims.generateFrameNumbers(
+                        'player1',
+                        { frames }
+                    ),
+                    frameRate: 8,
+                    repeat: -1
+                });
+            }
+        );
+    }
+}
