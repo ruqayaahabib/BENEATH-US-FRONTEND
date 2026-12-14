@@ -15,7 +15,7 @@ export default class MazeScene extends Phaser.Scene {
 
         // Objects (separate pictures so they can open / close / light up)
         this.load.spritesheet('mazeElevator', '/assets/puzzles/maze/elevator.png', { frameWidth: 96, frameHeight: 88 });
-        this.load.spritesheet('mazeRadio', '/assets/puzzles/maze/radio.png', { frameWidth: 18, frameHeight: 16 });
+        this.load.spritesheet('mazeRadio', '/assets/puzzles/maze/walkie_talkie.png', { frameWidth: 24, frameHeight: 52 });
         this.load.image('mazeConsole', '/assets/puzzles/maze/console.png');
 
         // Entrance door = the SAME door pictures as room 1 (no copies)
@@ -38,7 +38,7 @@ export default class MazeScene extends Phaser.Scene {
         const map = this.make.tilemap({ key: 'mazeMap' });
 
         // Keep all maze pixel art crisp (no blurry smoothing)
-        ['mazeHD', 'mazeElevator', 'mazeRadio', 'mazeConsole'].forEach((key) => {
+        ['mazeHD', 'mazeElevator', 'mazeConsole'].forEach((key) => {
             this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
         });
 
@@ -114,7 +114,7 @@ export default class MazeScene extends Phaser.Scene {
         // ---- Interaction (same as room 1) ----
         this.interact1 = this.input.keyboard.addKey('Z');
 
-        this.interactionText = this.add.text(0, 0, '[ Z ] Listen to radio', {
+        this.interactionText = this.add.text(0, 0, '[ Z ] Use walkie-talkie', {
             fontSize: '10px',
             color: '#ffffff',
             backgroundColor: '#000000',
@@ -144,7 +144,7 @@ export default class MazeScene extends Phaser.Scene {
         return box;
     }
 
-    // Elevator, control panel, entrance door and the radio (+ saved spots for 4 puzzles)
+    // Elevator, control panel, entrance door and the walkie-talkie (+ saved spots for 4 puzzles)
     makeObjects(map) {
         const one = (layer) => map.getObjectLayer(layer).objects[0];
 
@@ -187,13 +187,20 @@ export default class MazeScene extends Phaser.Scene {
         // ---- 4 puzzle spots (new puzzle pictures will go here later) ----
         this.puzzleStations = map.getObjectLayer('PuzzleStations').objects;
 
-        // ---- Radio on the wall next to the entrance (press Z near it, like the TV in room 1) ----
+        // ---- Walkie-talkie clipped to the curved wall, next to the entrance ----
+        // (press Z under it, like the TV in room 1)
         const r = one('Radio');
-        this.radio = this.add.sprite(r.x, r.y, 'mazeRadio', 0).setOrigin(0, 0).setDepth(2);
+        const radioX = r.x - 36;                        // centre of the walkie-talkie
+        const radioY = r.y - 17;
+        this.radio = this.add.sprite(radioX, radioY, 'mazeRadio', 0)
+            .setOrigin(0.5, 0.5)
+            .setDisplaySize(9, 20)                      // small
+            .setRotation(0.2)                           // slight tilt to follow the curve of the wall
+            .setDepth(3);
         this.radio.play('radio-blink');
 
-        // Invisible area in front of the radio: stand here to use it
-        this.radioZone = this.add.zone(r.x + r.width / 2, r.y + r.height + 15, r.width + 40, 50);
+        // Invisible area on the floor under it: stand here to use it
+        this.radioZone = this.add.zone(radioX - 4, radioY + 44, 60, 50);
         this.physics.add.existing(this.radioZone, true);
     }
 
@@ -370,7 +377,7 @@ export default class MazeScene extends Phaser.Scene {
         this.player1.setDepth(this.player1.y + 20);
         this.player2.setDepth(this.player2.y + 20);
 
-        // ---- Radio ----
+        // ---- Walkie-talkie ----
         const nearRadio = this.physics.overlap(this.player1, this.radioZone);
         const pressedZ = Phaser.Input.Keyboard.JustDown(this.interact1);
 
@@ -392,7 +399,7 @@ export default class MazeScene extends Phaser.Scene {
                 'Bring the items to the control panel in the centre.',
                 'Then the elevator will open.',
                 'Stay together. The dark is not safe.'
-            ], 'RADIO');
+            ], 'WALKIE-TALKIE');
         }
 
         // Light follows the players
