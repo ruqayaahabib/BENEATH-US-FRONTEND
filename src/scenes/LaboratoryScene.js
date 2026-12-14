@@ -1,0 +1,444 @@
+import Phaser from 'phaser';
+import LaboratoryUI from '../systems/LaboratoryUI';
+
+export default class LaboratoryScene extends Phaser.Scene {
+
+    constructor() {
+        super('LaboratoryScene');
+    }
+
+    preload() {
+
+        // Laboratory background
+        this.load.image(
+            'laboratoryHD',
+            '/assets/maps/Laboratory.png'
+        );
+
+        // Laboratory tileset
+        this.load.image(
+            'laboratoryTiles',
+            '/assets/tilesets/laboratory_tiles.png'
+        );
+
+        // Laboratory map
+        this.load.tilemapTiledJSON(
+            'laboratoryMap',
+            '/assets/maps/laboratory.json'
+        );
+        // Laboratory puzzle assets
+        this.load.image('labTag', '/assets/puzzles/room02/tag.png');
+        this.load.image('labBoard', '/assets/puzzles/room02/board.png');
+        this.load.image('labDiary', '/assets/puzzles/room02/diary.png');
+        this.load.image('labAnalyzer', '/assets/puzzles/room02/analyzer.png');
+        this.load.image('labExit', '/assets/puzzles/room02/exit.png');
+
+        // Player 1 spritesheet
+        this.load.spritesheet(
+            'player1',
+            '/assets/characters/player-1.png',
+            {
+                frameWidth: 48,
+                frameHeight: 48
+            }
+        );
+
+        // Player 2 spritesheet
+        this.load.spritesheet(
+            'player2',
+            '/assets/characters/player-2.png',
+            {
+                frameWidth: 48,
+                frameHeight: 48
+            }
+        );
+    }
+
+
+    create() {
+        this.laboratoryUI = new LaboratoryUI(this);
+
+        // =========================
+        // MAP AND BACKGROUND
+        // =========================
+
+        const map = this.make.tilemap({
+            key: 'laboratoryMap'
+        });
+
+        const tileset = map.addTilesetImage(
+            'Laboratory',
+            'laboratoryTiles'
+        );
+
+        this.textures.get('laboratoryHD')
+            .setFilter(Phaser.Textures.FilterMode.NEAREST);
+
+        this.add.image(0, 0, 'laboratoryHD')
+            .setOrigin(0, 0)
+            .setDisplaySize(
+                map.widthInPixels,
+                map.heightInPixels
+            );
+
+
+        // ------------------------------------
+        // PLAYER SPAWN POINTS
+        const spawnLayer = map.getObjectLayer('Player Spawn');
+        const spawn1 = spawnLayer?.objects.find(
+            object => object.name === 'Player 1'
+        );
+        const spawn2 = spawnLayer?.objects.find(
+            object => object.name === 'Player 2'
+        );
+
+
+        // Create Player 1
+        this.player1 = this.physics.add.sprite(
+            spawn1?.x ?? 250,
+            spawn1?.y ?? 450,
+            'player1',
+            1
+        );
+
+        this.player1.setSize(20, 16);
+        this.player1.setOffset(14, 28);
+        this.player1.setScale(2);
+
+
+        // Create Player 2
+        this.player2 = this.physics.add.sprite(
+            spawn2?.x ?? 350,
+            spawn2?.y ?? 450,
+            'player2',
+            1
+        );
+
+        this.player2.setSize(20, 16);
+        this.player2.setOffset(14, 28);
+        this.player2.setScale(2);
+
+        // ------------------------------------
+        // COLLISIONS
+        const collisionLayer = map.getObjectLayer('Collision');
+
+        this.walls = this.physics.add.staticGroup();
+
+        if (collisionLayer) {
+            collisionLayer.objects.forEach((object) => {
+                if (
+                    object.width > 0 &&
+                    object.height > 0 &&
+                    !object.polygon &&
+                    !object.polyline &&
+                    !object.ellipse
+                ) {
+                    const wall = this.add.rectangle(
+                        object.x + object.width / 2,
+                        object.y + object.height / 2,
+                        object.width,
+                        object.height
+                    );
+                    this.walls.add(wall);
+                }
+            });
+        }
+
+        // Player 1 collisions
+        this.physics.add.collider(
+            this.player1,
+            this.walls
+        );
+
+        // Player 2 collisions
+        this.physics.add.collider(
+            this.player2,
+            this.walls
+        );
+
+
+        // ------------------------------------
+        // PLAYER ANIMATIONS
+        for (let i = 1; i <= 2; i++) {
+
+            const player = `player${i}`;
+
+            const directions = {
+                down: [1, 0, 1, 2],
+                left: [4, 3, 4, 5],
+                right: [7, 6, 7, 8],
+                up: [10, 9, 10, 11]
+            };
+
+            for (const direction in directions) {
+                const key = `${player}-walk-${direction}`;
+                if (!this.anims.exists(key)) {
+                    this.anims.create({
+                        key: key,
+                        frames: this.anims.generateFrameNumbers(
+                            player,
+                            {
+                                frames: directions[direction]
+                            }
+                        ),
+                        frameRate: 8,
+                        repeat: -1
+                    });
+                }
+            }
+        }
+
+
+        // ------------------------------------
+        // KEYBOARD CONTROLS
+
+        // Player 1 - Arrow keys
+        this.cursors = this.input.keyboard.createCursorKeys();
+
+        // Player 2 - WASD
+        this.wasd = this.input.keyboard.addKeys({
+            up: 'W',
+            down: 'S',
+            left: 'A',
+            right: 'D'
+        });
+
+
+        // ------------------------------------
+        // WORLD BOUNDARIES
+        this.physics.world.setBounds(
+            0, 0, map.widthInPixels, map.heightInPixels);
+
+        this.player1.setCollideWorldBounds(true);
+        this.player2.setCollideWorldBounds(true);
+
+
+        // ------------------------------------
+        // CAMERA
+        this.cameras.main.setZoom(1);
+
+        this.cameras.main.startFollow(this.player1);
+
+        this.cameras.main.setBounds(
+            0,
+            0,
+            map.widthInPixels,
+            map.heightInPixels
+        );
+
+
+        // ------------------------------------
+        // PLAYER DEPTH
+        this.player1.setDepth(2);
+        this.player2.setDepth(2);
+
+
+        // ------------------------------------
+        // INTERACTION ZONES
+        const interactionLayer = map.getObjectLayer('Interactions');
+        this.interactions = interactionLayer?.objects ?? [];
+
+        // Map interaction names to popup images
+        this.popupImages = {
+            Corpse: 'labTag',
+            ResearchBoard: 'labBoard',
+            DoctorNotes: 'labDiary',
+            Analyzer: 'labAnalyzer',
+            Exit: 'labExit'
+        };
+
+        // Z - Inspect clues
+        this.inspectKey = this.input.keyboard.addKey('Z');
+        // E - Interact with exit
+        this.interactKey = this.input.keyboard.addKey('E');
+
+
+        // ------------------------------------
+        // INTERACTION PROMPTS
+
+        // Player 1 prompt
+        this.prompt1 = this.add.text(0, 0, '', {
+            fontFamily: 'Arial',
+            fontSize: '12px',
+            color: '#ffffff',
+            backgroundColor: '#000000',
+            padding: { x: 6, y: 4 }
+            
+        }).setOrigin(0.5).setDepth(10).setVisible(false);
+
+
+        // Player 2 prompt
+        this.prompt2 = this.add.text(0, 0, '', {
+            fontFamily: 'Arial',
+            fontSize: '12px',
+            color: '#ffffff',
+            backgroundColor: '#000000',
+            padding: {x: 6,y: 4 }
+        }).setOrigin(0.5).setDepth(10).setVisible(false);
+    }
+
+
+    // ------------------------------------
+    // FIND NEARBY INTERACTION
+    getNearbyInteraction(player) {
+        for (const object of this.interactions) {
+            // Add extra interaction distance
+            const area = new Phaser.Geom.Rectangle(
+                object.x - 32,
+                object.y - 32,
+                object.width + 64,
+                object.height + 64
+            );
+
+            // Check if the player is near the object
+            if (
+                area.contains(
+                    player.body.center.x,
+                    player.body.center.y
+                )
+            ) {
+                return object;
+            }
+        }
+
+        return null;
+    }
+
+
+    // ------------------------------------
+    // UPDATE INTERACTION PROMPT
+    updateInteractionPrompt(player, prompt, nearby) {
+
+        if (nearby) {
+            // Exit door interaction
+            if (nearby.name === 'Exit') {
+                prompt.setText('Press E to interact');
+            } else {
+                // Clue interaction
+                prompt.setText('Press Z to inspect');
+            }
+
+            // Display prompt above the player
+            prompt.setPosition( player.x,player.y - 35);
+            prompt.setVisible(true);
+
+        } else {
+            // Hide prompt when player moves away
+            prompt.setVisible(false);
+        }
+    }
+
+
+    update() {
+        const speed = 100;
+        // Reset player velocities
+        this.player1.setVelocity(0);
+        this.player2.setVelocity(0);
+
+        // Pause player movement while a popup is open
+        if (this.laboratoryUI.isOpen) {
+
+            this.player1.anims.stop();
+            this.player2.anims.stop();
+
+            this.prompt1.setVisible(false);
+            this.prompt2.setVisible(false);
+
+            // E - Close popup
+            if (Phaser.Input.Keyboard.JustDown(this.interactKey)) {
+                this.laboratoryUI.close();
+            }
+
+            return;
+        }
+
+        // ------------------------------------
+        // PLAYER 1 MOVEMENT
+        if (this.cursors.left.isDown) {
+            this.player1.setVelocityX(-speed);
+            this.player1.play('player1-walk-left', true);
+
+        } else if (this.cursors.right.isDown) {
+            this.player1.setVelocityX(speed);
+            this.player1.play('player1-walk-right', true);
+
+        } else if (this.cursors.up.isDown) {
+            this.player1.setVelocityY(-speed);
+            this.player1.play('player1-walk-up', true);
+
+        } else if (this.cursors.down.isDown) {
+            this.player1.setVelocityY(speed);
+            this.player1.play('player1-walk-down', true);
+
+        } else {
+
+            this.player1.anims.stop();
+        }
+
+        // ------------------------------------
+        // PLAYER 2 MOVEMENT
+        if (this.wasd.left.isDown) {
+            this.player2.setVelocityX(-speed);
+            this.player2.play('player2-walk-left', true);
+        } 
+        else if (this.wasd.right.isDown) {
+            this.player2.setVelocityX(speed);
+            this.player2.play('player2-walk-right', true);
+
+        } 
+        else if (this.wasd.up.isDown) {
+            this.player2.setVelocityY(-speed);
+            this.player2.play('player2-walk-up', true);
+
+        } 
+        else if (this.wasd.down.isDown) {
+            this.player2.setVelocityY(speed);
+            this.player2.play('player2-walk-down', true);
+
+        } else {
+            this.player2.anims.stop();
+        }
+
+
+        // ------------------------------------
+        // CHECK NEARBY INTERACTIONS
+        const nearby1 = this.getNearbyInteraction(this.player1);
+        const nearby2 = this.getNearbyInteraction(this.player2);
+
+        // ------------------------------------
+        // DISPLAY INTERACTION PROMPTS
+        this.updateInteractionPrompt(
+            this.player1,
+            this.prompt1,
+            nearby1
+        );
+
+        this.updateInteractionPrompt(
+            this.player2,
+            this.prompt2,
+            nearby2
+        );
+
+        // ------------------------------------
+        // Z - INSPECT CLUES
+        if (Phaser.Input.Keyboard.JustDown(this.inspectKey)) {
+            const nearby = [nearby1, nearby2].find(
+                object => object && object.name !== 'Exit'
+            );
+            if (nearby) {
+                const imageKey = this.popupImages[nearby.name];
+                if (imageKey) {
+                    this.laboratoryUI.open(imageKey);
+                }
+            }
+        }
+
+        // ------------------------------------
+        // E - EXIT INTERACTION
+        if (Phaser.Input.Keyboard.JustDown(this.interactKey)) {
+            if (nearby1?.name === 'Exit' || nearby2?.name === 'Exit') {
+                this.laboratoryUI.open('labExit');
+            }
+        }
+    }
+}
