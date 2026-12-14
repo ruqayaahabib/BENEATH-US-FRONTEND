@@ -5,6 +5,7 @@ import GameScene from '../scenes/GameScene';
 import Hallway01Scene from '../scenes/Hallway01Scene';
 import LaboratoryScene from '../scenes/LaboratoryScene';
 import BloodRoomAScene from '../scenes/BloodRoomAScene';
+import MazeScene from '../scenes/MazeScene'; // maze room (last room)
 
 export default function GamePage() {
     const gameContainer = useRef(null);
@@ -36,7 +37,8 @@ export default function GamePage() {
                 GameScene,
                 Hallway01Scene,
                 LaboratoryScene,
-                BloodRoomAScene
+                BloodRoomAScene,
+                MazeScene // maze room is last
             ]
         };
 
