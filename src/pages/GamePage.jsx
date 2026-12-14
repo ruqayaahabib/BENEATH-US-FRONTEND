@@ -3,6 +3,8 @@ import Phaser from 'phaser';
 import GameScene from '../scenes/GameScene';
 import Hallway01Scene from '../scenes/Hallway01Scene';
 
+import LaboratoryScene from '../scenes/LaboratoryScene';
+
 export default function GamePage() {
     const gameContainer = useRef(null);
 
@@ -29,7 +31,7 @@ export default function GamePage() {
                 }
             },
 
-            scene: [GameScene, Hallway01Scene]
+            scene: [GameScene, Hallway01Scene, LaboratoryScene]
         };
 
         const game = new Phaser.Game(config);
