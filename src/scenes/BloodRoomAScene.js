@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-
+import DialogueSystem from '../systems/DialogueSystem';
 export default class BloodRoomAScene extends Phaser.Scene {
     constructor() {
         super('BloodRoomAScene');
@@ -138,11 +138,37 @@ export default class BloodRoomAScene extends Phaser.Scene {
             .setOrigin(0.5)
             .setDepth(10)
             .setVisible(false);
+        // Separate UI camera
+        this.uiCamera = this.cameras.add(0, 0, 768, 512);
+        this.uiCamera.setZoom(1);
 
+        // Ignore existing world objects in the UI camera
+        this.uiCamera.ignore([...this.children.list]);
+
+        // Dialogue system
+        this.dialogueSystem = new DialogueSystem(this);
+
+        // Prevent the main camera from rendering dialogue
+        this.cameras.main.ignore(this.dialogueSystem.elements);
         this.cameras.main.fadeIn(1000, 0, 0, 0);
     }
 
     update() {
+        if (this.dialogueSystem.isActive) {
+            this.player.setVelocity(0);
+            this.player.anims.stop();
+
+            this.interactionPrompt.setVisible(false);
+
+            if (
+                Phaser.Input.Keyboard.JustDown(this.interactKey)
+            ) {
+                this.dialogueSystem.next();
+            }
+
+            return;
+        }
+
         this.movePlayer();
         this.checkInteractions();
     }
@@ -201,7 +227,6 @@ export default class BloodRoomAScene extends Phaser.Scene {
     checkInteractions() {
         const nearby = this.interactionZones.find(
             interaction =>
-                interaction.name !== 'Entrance' &&
                 this.physics.overlap(
                     this.player,
                     interaction.zone
@@ -233,7 +258,17 @@ export default class BloodRoomAScene extends Phaser.Scene {
     handleInteraction(name) {
         switch (name) {
             case 'TV':
-                console.log('TV activated');
+                this.dialogueSystem.start([
+                    "Friendship is a beautiful thing when it costs you nothing.",
+
+                    "Tonight, I ask you to put a price on yours.",
+
+                    "You have been separated, but your lives remain connected.",
+
+                    "You may bear the burden yourself, or place it upon your companion.",
+
+                    "Choose carefully. Neither of you has been told the whole truth."
+                ], 'UNKNOWN');
                 break;
 
             case 'MedicalReport':
@@ -252,8 +287,16 @@ export default class BloodRoomAScene extends Phaser.Scene {
                 console.log('Blood chair activated');
                 break;
 
+            case 'Entrance':
+                this.dialogueSystem.start([
+                    "It's sealed shut. There's no going back."
+                ], 'PLAYER 1');
+                break;
+
             case 'ExitDoor':
-                console.log('Exit door is locked');
+                this.dialogueSystem.start([
+                    "It's locked. There must be a way to open it."
+                ], 'PLAYER 1');
                 break;
         }
     }
