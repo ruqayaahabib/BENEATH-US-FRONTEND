@@ -130,17 +130,6 @@ export default class BloodGameUI {
             }
         );
 
-        // Cover the original buttons during round results
-        this.continueCover = this.scene.add.rectangle(
-            384,
-            428,
-            390,
-            48,
-            0x17120e
-        ).setStrokeStyle(2, 0x70513d);
-
-        this.elements.push(this.continueCover);
-
         // Continue button
         this.continueButton = this.createButton(
             384,
@@ -149,7 +138,15 @@ export default class BloodGameUI {
             42,
             0x9cdd45,
             () => {
-                this.gameSystem.nextRound();
+                const view = this.gameSystem.getPlayerView(
+                    this.playerId
+                );
+
+                if (view.status === 'won') {
+                    this.close();
+                } else {
+                    this.gameSystem.nextRound();
+                }
             }
         );
 
@@ -328,37 +325,34 @@ export default class BloodGameUI {
     }
 
     showContinueButton(label) {
-        this.continueCover.setVisible(true);
+        this.panel.setTexture('bloodTerminalContinue');
+        this.panel.setDisplaySize(768, 512);
+
         this.continueButton.overlay.setVisible(true);
         this.continueText.setVisible(true);
 
         this.continueText.setText(label);
 
-        this.setButtonEnabled(
-            this.continueButton,
-            true
-        );
+        this.setButtonEnabled(this.continueButton, true);
+        this.setButtonEnabled(this.donateButton, false);
+        this.setButtonEnabled(this.transferButton, false);
 
-        this.setButtonEnabled(
-            this.donateButton,
-            false
-        );
-
-        this.setButtonEnabled(
-            this.transferButton,
-            false
-        );
+        this.donateButton.overlay.setVisible(false);
+        this.transferButton.overlay.setVisible(false);
     }
 
+
     hideContinueButton() {
-        this.continueCover.setVisible(false);
+        this.panel.setTexture('bloodTerminal');
+        this.panel.setDisplaySize(768, 512);
+
         this.continueButton.overlay.setVisible(false);
         this.continueText.setVisible(false);
 
-        this.setButtonEnabled(
-            this.continueButton,
-            false
-        );
+        this.setButtonEnabled(this.continueButton, false);
+
+        this.donateButton.overlay.setVisible(true);
+        this.transferButton.overlay.setVisible(true);
     }
 
     // Open the blood terminal
@@ -559,6 +553,10 @@ export default class BloodGameUI {
 
                 this.companionText.setText(
                     'SURVIVED'
+                );
+
+                this.showContinueButton(
+                    'CONTINUE'
                 );
 
                 break;

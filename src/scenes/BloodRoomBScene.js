@@ -14,6 +14,10 @@ export default class BloodRoomBScene extends Phaser.Scene {
             '/assets/puzzles/bloodGame/blood_terminal.png'
         );
         this.load.image(
+    'bloodTerminalContinue',
+    '/assets/puzzles/bloodGame/blood_terminal_continue.png'
+);
+        this.load.image(
             'bloodRoomB',
             '/assets/maps/BloodRoomB.png'
         );
@@ -323,7 +327,9 @@ export default class BloodRoomBScene extends Phaser.Scene {
             this.handleInteraction(nearby.name);
         }
     }
-
+isBloodTrialComplete() {
+    return this.bloodGame.state.status === 'won';
+}
     handleInteraction(name) {
         this.currentInteraction = name;
 
@@ -367,6 +373,13 @@ export default class BloodRoomBScene extends Phaser.Scene {
                 break;
 
             case 'BloodChair':
+                if (this.isBloodTrialComplete()) {
+    this.dialogueSystem.start(
+        ['The extraction is complete. I need to get out of here.'],
+        'PLAYER B'
+    );
+    break;
+}
 
                 if (!this.canActivateBloodChair()) {
                     this.dialogueSystem.start(
@@ -396,10 +409,18 @@ export default class BloodRoomBScene extends Phaser.Scene {
                 break;
 
             case 'ExitDoor':
-                this.dialogueSystem.start([
-                    "It's locked. There must be a way to open it."
-                ], 'PLAYER 2');
-                break;
+    if (this.isBloodTrialComplete()) {
+        this.dialogueSystem.start(
+            ['The door is unlocked. I can finally leave.'],
+            'PLAYER 2'
+        );
+    } else {
+        this.dialogueSystem.start(
+            ["It's locked. There must be a way to open it."],
+            'PLAYER 2'
+        );
+    }
+    break;
         }
     }
 
