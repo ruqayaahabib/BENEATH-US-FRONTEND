@@ -1,11 +1,17 @@
 import Phaser from 'phaser';
 import DialogueSystem from '../systems/DialogueSystem';
+import BloodGameUI from '../systems/BloodGameUI';
+import { bloodGame } from '../systems/BloodGameSystem';
 export default class BloodRoomAScene extends Phaser.Scene {
     constructor() {
         super('BloodRoomAScene');
     }
 
     preload() {
+        this.load.image(
+    'bloodTerminal',
+    '/assets/puzzles/bloodGame/blood_terminal.png'
+);
         this.load.image(
             'bloodRoomA',
             '/assets/maps/BloodRoomA.png'
@@ -162,10 +168,24 @@ export default class BloodRoomAScene extends Phaser.Scene {
 
         // Prevent the main camera from rendering dialogue
         this.cameras.main.ignore(this.dialogueSystem.elements);
+        this.bloodGame = bloodGame;
+
+        this.bloodGameUI = new BloodGameUI(
+            this,
+            this.bloodGame,
+            'player1'
+        );
         this.cameras.main.fadeIn(1000, 0, 0, 0);
     }
 
     update() {
+        if (this.bloodGameUI?.isActive) {
+            this.player.setVelocity(0);
+            this.player.anims.stop();
+            this.interactionPrompt.setVisible(false);
+
+            return;
+        }
         if (this.dialogueSystem.isActive) {
             this.player.setVelocity(0);
             this.player.anims.stop();
@@ -326,19 +346,28 @@ export default class BloodRoomAScene extends Phaser.Scene {
                 break;
 
             case 'BloodChair':
-                if (!this.canActivateBloodChair()) {
-                    this.dialogueSystem.start([
-                        "I should investigate the rest of the room before activating this thing."
-                    ], 'PLAYER 1');
-                } else {
-                    this.dialogueSystem.start([
-                        "SYSTEM READY.",
-                        "AWAITING SECOND SUBJECT..."
-                    ], 'EXTRACTION SYSTEM');
 
-                    console.log('Blood chair activation permitted');
+                if (!this.canActivateBloodChair()) {
+                    this.dialogueSystem.start(
+                        [
+                            'I should investigate the rest of the room before activating this thing.'
+                        ],
+                        'PLAYER 1'
+                    );
+
+                    break;
                 }
+
+                this.currentInteraction = null;
+
+                this.player.setVelocity(0);
+                this.player.anims.stop();
+                this.interactionPrompt.setVisible(false);
+
+                this.bloodGameUI.open();
+
                 break;
+
 
             case 'Entrance':
                 this.dialogueSystem.start([
@@ -354,10 +383,10 @@ export default class BloodRoomAScene extends Phaser.Scene {
         }
     }
     canActivateBloodChair() {
-    return this.requiredObjects.every(
-        object => this.investigatedObjects.has(object)
-    );
-}
+        return this.requiredObjects.every(
+            object => this.investigatedObjects.has(object)
+        );
+    }
 
     movePlayer() {
         const speed = 100;

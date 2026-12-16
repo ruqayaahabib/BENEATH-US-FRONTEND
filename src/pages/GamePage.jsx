@@ -34,12 +34,12 @@ export default function GamePage() {
             },
 
             scene: [
-                GameScene,
-                Hallway01Scene,
-                LaboratoryScene,
-                BloodRoomAScene,
-                BloodRoomBScene
-            ]
+    GameScene,
+    Hallway01Scene,
+    LaboratoryScene,
+    BloodRoomAScene,
+    BloodRoomBScene
+]
         };
 
         const game = new Phaser.Game(config);

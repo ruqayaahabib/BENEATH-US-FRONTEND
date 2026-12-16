@@ -1,0 +1,599 @@
+export default class BloodGameUI {
+    constructor(scene, gameSystem, playerId) {
+        this.scene = scene;
+        this.gameSystem = gameSystem;
+        this.playerId = playerId;
+
+        this.isActive = false;
+        this.elements = [];
+        this.progressSegments = [];
+
+        this.createInterface();
+
+        this.unsubscribe = this.gameSystem.subscribe(() => {
+            if (this.isActive) {
+                this.render();
+            }
+        });
+
+        this.scene.events.once('shutdown', () => {
+            this.destroy();
+        });
+    }
+
+    createInterface() {
+        // Terminal artwork
+        this.panel = this.scene.add.image(
+            384,
+            256,
+            'bloodTerminal'
+        ).setDisplaySize(768, 512);
+
+        this.elements.push(this.panel);
+
+        // Subject identifier
+        this.subjectText = this.createText(
+            384,
+            138,
+            this.playerId === 'player1'
+                ? 'SUBJECT 01 // CONNECTED'
+                : 'SUBJECT 02 // CONNECTED',
+            15
+        );
+
+        // Round number
+        this.roundText = this.createText(
+            329,
+            212,
+            '01 / 04',
+            23
+        );
+
+        // Countdown
+        this.timerText = this.createText(
+            500,
+            219,
+            '01:00',
+            30
+        );
+
+        // Collective contribution
+        this.collectiveText = this.createText(
+            560,
+            254,
+            '0 / 100',
+            17
+        ).setOrigin(1, 0.5);
+
+        // Segmented progress bar
+        this.createProgressBar();
+
+        // Personal contribution
+        this.personalText = this.createText(
+            414,
+            300,
+            '0 UNITS',
+            13
+        ).setOrigin(0, 0.5);
+
+        // Required contribution this round
+        this.requirementText = this.createText(
+            414,
+            317,
+            '10 UNITS',
+            13
+        ).setOrigin(0, 0.5);
+
+        // Companion status
+        this.companionText = this.createText(
+            365,
+            341,
+            'NOT READY',
+            13
+        ).setOrigin(0, 0.5);
+
+        // System message
+        this.statusText = this.createText(
+            384,
+            365,
+            'AWAITING SECOND SUBJECT...',
+            12
+        );
+
+        // Donate button
+        this.donateButton = this.createButton(
+            278,
+            428,
+            180,
+            37,
+            0xff4933,
+            () => {
+                this.gameSystem.submitDecision(
+                    this.playerId,
+                    'donate'
+                );
+            }
+        );
+
+        // Transfer button
+        this.transferButton = this.createButton(
+            491,
+            428,
+            180,
+            37,
+            0x9cdd45,
+            () => {
+                this.gameSystem.submitDecision(
+                    this.playerId,
+                    'transfer'
+                );
+            }
+        );
+
+        // Cover the original buttons during round results
+        this.continueCover = this.scene.add.rectangle(
+            384,
+            428,
+            390,
+            48,
+            0x17120e
+        ).setStrokeStyle(2, 0x70513d);
+
+        this.elements.push(this.continueCover);
+
+        // Continue button
+        this.continueButton = this.createButton(
+            384,
+            428,
+            380,
+            42,
+            0x9cdd45,
+            () => {
+                this.gameSystem.nextRound();
+            }
+        );
+
+        this.continueText = this.createText(
+            384,
+            428,
+            'NEXT ROUND',
+            18
+        );
+
+        // Display through the UI camera only
+        this.scene.cameras.main.ignore(
+            this.elements
+        );
+
+        // Initially hide everything
+        this.elements.forEach(element => {
+            element.setDepth(200);
+            element.setVisible(false);
+        });
+
+        this.setButtonEnabled(
+            this.donateButton,
+            false
+        );
+
+        this.setButtonEnabled(
+            this.transferButton,
+            false
+        );
+
+        this.setButtonEnabled(
+            this.continueButton,
+            false
+        );
+    }
+
+    // Green CRT-style text
+    createText(x, y, content, size) {
+        const text = this.scene.add.text(
+            x,
+            y,
+            content,
+            {
+                fontFamily: 'monospace',
+                fontSize: `${size}px`,
+                fontStyle: 'bold',
+                color: '#a4d66b',
+                align: 'center'
+            }
+        ).setOrigin(0.5);
+
+        text.setShadow(
+            0,
+            0,
+            '#76b83e',
+            3,
+            false,
+            true
+        );
+
+        this.elements.push(text);
+
+        return text;
+    }
+
+    // Twenty segments, each representing five units
+    createProgressBar() {
+        const startX = 208;
+        const totalWidth = 353;
+        const segmentCount = 20;
+        const segmentWidth =
+            totalWidth / segmentCount;
+
+        for (let i = 0; i < segmentCount; i++) {
+            const segment = this.scene.add.rectangle(
+                startX + i * segmentWidth + 2,
+                275,
+                segmentWidth - 4,
+                11,
+                0x91ce4e,
+                0.85
+            ).setOrigin(0, 0.5);
+
+            this.progressSegments.push(segment);
+            this.elements.push(segment);
+        }
+    }
+
+    updateProgressBar(current, maximum) {
+        const percentage = current / maximum;
+
+        const filledSegments = Math.floor(
+            percentage * this.progressSegments.length
+        );
+
+        this.progressSegments.forEach(
+            (segment, index) => {
+                segment.setVisible(
+                    this.isActive &&
+                    index < filledSegments
+                );
+            }
+        );
+    }
+
+    // Interactive overlay for an existing artwork button
+    createButton(x, y, width, height, color, callback) {
+        const overlay = this.scene.add.rectangle(
+            x,
+            y,
+            width,
+            height,
+            color,
+            0
+        );
+
+        const button = {
+            overlay,
+            color,
+            enabled: false
+        };
+
+        overlay.on('pointerover', () => {
+            if (button.enabled) {
+                overlay.setFillStyle(
+                    button.color,
+                    0.18
+                );
+            }
+        });
+
+        overlay.on('pointerout', () => {
+            this.updateButtonAppearance(button);
+        });
+
+        overlay.on('pointerdown', () => {
+            if (!button.enabled || !this.isActive) {
+                return;
+            }
+
+            callback();
+        });
+
+        this.elements.push(overlay);
+
+        return button;
+    }
+
+    updateButtonAppearance(button) {
+        if (button.enabled) {
+            button.overlay.setFillStyle(
+                button.color,
+                0
+            );
+        } else {
+            button.overlay.setFillStyle(
+                0x000000,
+                0.55
+            );
+        }
+    }
+
+    setButtonEnabled(button, enabled) {
+        button.enabled = enabled;
+
+        if (enabled) {
+            button.overlay.setInteractive({
+                useHandCursor: true
+            });
+        } else {
+            button.overlay.disableInteractive();
+        }
+
+        this.updateButtonAppearance(button);
+    }
+
+    showContinueButton(label) {
+        this.continueCover.setVisible(true);
+        this.continueButton.overlay.setVisible(true);
+        this.continueText.setVisible(true);
+
+        this.continueText.setText(label);
+
+        this.setButtonEnabled(
+            this.continueButton,
+            true
+        );
+
+        this.setButtonEnabled(
+            this.donateButton,
+            false
+        );
+
+        this.setButtonEnabled(
+            this.transferButton,
+            false
+        );
+    }
+
+    hideContinueButton() {
+        this.continueCover.setVisible(false);
+        this.continueButton.overlay.setVisible(false);
+        this.continueText.setVisible(false);
+
+        this.setButtonEnabled(
+            this.continueButton,
+            false
+        );
+    }
+
+    // Open the blood terminal
+    open() {
+        if (this.isActive) {
+            return;
+        }
+
+        this.isActive = true;
+
+        this.elements.forEach(element => {
+            element.setVisible(true);
+        });
+
+        this.gameSystem.setPlayerReady(
+            this.playerId
+        );
+
+        this.render();
+    }
+
+    // Close the terminal
+    close() {
+        this.isActive = false;
+
+        this.elements.forEach(element => {
+            element.setVisible(false);
+        });
+
+        this.setButtonEnabled(
+            this.donateButton,
+            false
+        );
+
+        this.setButtonEnabled(
+            this.transferButton,
+            false
+        );
+
+        this.setButtonEnabled(
+            this.continueButton,
+            false
+        );
+    }
+
+    // Update dynamic terminal information
+    render() {
+        if (!this.isActive) {
+            return;
+        }
+
+        const view = this.gameSystem.getPlayerView(
+            this.playerId
+        );
+
+        if (!view) {
+            return;
+        }
+
+        // Round number
+        this.roundText.setText(
+            `${String(view.round).padStart(2, '0')} / ` +
+            `${String(view.totalRounds).padStart(2, '0')}`
+        );
+
+        // Countdown
+        const minutes = Math.floor(
+            view.timeRemaining / 60
+        );
+
+        const seconds = view.timeRemaining % 60;
+
+        this.timerText.setText(
+            `${String(minutes).padStart(2, '0')}:` +
+            `${String(seconds).padStart(2, '0')}`
+        );
+
+        this.timerText.setColor(
+            view.timeRemaining <= 10
+                ? '#ff4933'
+                : '#a4d66b'
+        );
+
+        // Collective contribution
+        this.collectiveText.setText(
+            `${view.collectiveContribution} / ` +
+            `${view.requiredContribution}`
+        );
+
+        this.updateProgressBar(
+            view.collectiveContribution,
+            view.requiredContribution
+        );
+
+        // Personal contribution
+        this.personalText.setText(
+            `${view.personalContribution} UNITS`
+        );
+
+        // Required units
+        this.requirementText.setText(
+            `${view.roundRequirement} UNITS`
+        );
+
+        // Companion status
+        if (!view.companionReady) {
+            this.companionText.setText(
+                'NOT READY'
+            );
+        } else if (view.companionSubmitted) {
+            this.companionText.setText(
+                'SUBMITTED'
+            );
+        } else {
+            this.companionText.setText(
+                'CONNECTED'
+            );
+        }
+
+        // Default button state
+        this.hideContinueButton();
+
+        this.setButtonEnabled(
+            this.donateButton,
+            false
+        );
+
+        this.setButtonEnabled(
+            this.transferButton,
+            false
+        );
+
+        this.statusText.setColor('#a4d66b');
+
+        // Current challenge status
+        switch (view.status) {
+
+            case 'waiting':
+                this.statusText.setText(
+                    'AWAITING SECOND SUBJECT...'
+                );
+                break;
+
+            case 'active':
+                const canChoose =
+                    view.personalDecision === null;
+
+                this.setButtonEnabled(
+                    this.donateButton,
+                    canChoose
+                );
+
+                this.setButtonEnabled(
+                    this.transferButton,
+                    canChoose
+                );
+
+                if (canChoose) {
+                    this.statusText.setText(
+                        'AWAITING YOUR DECISION...'
+                    );
+                } else {
+                    this.statusText.setText(
+                        `LOCKED: ${view.personalDecision.toUpperCase()}`
+                    );
+                }
+
+                break;
+
+            case 'roundComplete':
+                this.statusText.setText(
+                    'EXTRACTION COMPLETE'
+                );
+
+                this.showContinueButton(
+                    'NEXT ROUND'
+                );
+
+                break;
+
+            case 'retry':
+                this.statusText.setColor('#d9b64c');
+
+                this.statusText.setText(
+                    'NO CONTRIBUTION RECORDED'
+                );
+
+                this.showContinueButton(
+                    'RETRY ROUND'
+                );
+
+                break;
+
+            case 'won':
+                this.statusText.setText(
+                    'TRIAL COMPLETE'
+                );
+
+                this.companionText.setText(
+                    'SURVIVED'
+                );
+
+                break;
+
+            case 'lost':
+                this.statusText.setColor('#ff4933');
+
+                this.statusText.setText(
+                    view.failureReason === 'TIME EXPIRED'
+                        ? 'TIME EXPIRED'
+                        : 'EXTRACTION LIMIT EXCEEDED'
+                );
+
+                this.companionText.setText(
+                    'TERMINATED'
+                );
+
+                break;
+        }
+    }
+
+    // Remove the interface and event subscription
+    destroy() {
+        this.isActive = false;
+
+        if (this.unsubscribe) {
+            this.unsubscribe();
+            this.unsubscribe = null;
+        }
+
+        this.elements.forEach(element => {
+            element.destroy();
+        });
+
+        this.elements = [];
+        this.progressSegments = [];
+    }
+}
