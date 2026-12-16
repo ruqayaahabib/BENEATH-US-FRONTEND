@@ -1,11 +1,14 @@
 export default class LaboratoryUI {
 
-    constructor(scene) {
+    constructor(scene, options = {}) {
         this.scene = scene;
         this.isOpen = false;
         this.popup = null;
         this.overlay = null;
         this.closeText = null;
+
+        this.closeKey = options.closeKey ?? 'E';
+        this.uiCamera = options.uiCamera ?? null;
     }
 
     // Open popup
@@ -13,9 +16,18 @@ export default class LaboratoryUI {
 
         if (this.isOpen) return;
 
-        const camera = this.scene.cameras.main;
-        const centerX = camera.midPoint.x;
-        const centerY = camera.midPoint.y;
+        const camera = this.uiCamera ?? this.scene.cameras.main;
+
+        const width = camera.width / camera.zoom;
+        const height = camera.height / camera.zoom;
+
+        const centerX = this.uiCamera
+            ? width / 2
+            : camera.midPoint.x;
+
+        const centerY = this.uiCamera
+            ? height / 2
+            : camera.midPoint.y;
 
         this.isOpen = true;
 
@@ -23,8 +35,8 @@ export default class LaboratoryUI {
         this.overlay = this.scene.add.rectangle(
             centerX,
             centerY,
-            camera.width / camera.zoom,
-            camera.height / camera.zoom,
+            width,
+            height,
             0x000000,
             0.85
         ).setDepth(100);
@@ -37,8 +49,8 @@ export default class LaboratoryUI {
         ).setDepth(101);
 
         // Resize image while preserving aspect ratio
-        const maxWidth = (camera.width / camera.zoom) * 0.85;
-        const maxHeight = (camera.height / camera.zoom) * 0.80;
+        const maxWidth = width * 0.90;
+        const maxHeight = height * 0.85;
 
         const scale = Math.min(
             maxWidth / this.popup.width,
@@ -50,20 +62,30 @@ export default class LaboratoryUI {
         // Close instruction
         this.closeText = this.scene.add.text(
             centerX,
-            centerY + (camera.height / camera.zoom) * 0.45,
-            '[ E ] CLOSE',
+            centerY + height * 0.46,
+            `[ ${this.closeKey} ] CLOSE`,
             {
                 fontFamily: 'monospace',
                 fontSize: '12px',
                 color: '#ffffff'
             }
         ).setOrigin(0.5).setDepth(102);
+
+        // Display through the UI camera only
+        if (this.uiCamera) {
+            this.scene.cameras.main.ignore([
+                this.overlay,
+                this.popup,
+                this.closeText
+            ]);
+        }
     }
 
     // Close popup
     close() {
 
         if (!this.isOpen) return;
+
         this.popup.destroy();
         this.overlay.destroy();
         this.closeText.destroy();

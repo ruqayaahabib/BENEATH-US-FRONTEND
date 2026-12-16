@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import DialogueSystem from '../systems/DialogueSystem';
 import BloodGameUI from '../systems/BloodGameUI';
 import { bloodGame } from '../systems/BloodGameSystem';
+import LaboratoryUI from '../systems/LaboratoryUI';
 export default class BloodRoomAScene extends Phaser.Scene {
     constructor() {
         super('BloodRoomAScene');
@@ -9,13 +10,17 @@ export default class BloodRoomAScene extends Phaser.Scene {
 
     preload() {
         this.load.image(
+            'medicalReport',
+            '/assets/puzzles/bloodRoomA/medical_report.png'
+        );
+        this.load.image(
             'bloodTerminal',
             '/assets/puzzles/bloodGame/blood_terminal.png'
         );
         this.load.image(
-    'bloodTerminalContinue',
-    '/assets/puzzles/bloodGame/blood_terminal_continue.png'
-);
+            'bloodTerminalContinue',
+            '/assets/puzzles/bloodGame/blood_terminal_continue.png'
+        );
         this.load.image(
             'bloodRoomA',
             '/assets/maps/BloodRoomA.png'
@@ -39,150 +44,174 @@ export default class BloodRoomAScene extends Phaser.Scene {
     }
 
     create() {
-        // Map settings
-        this.mapScale = 0.45;
-        this.cameraZoom = 1.5;
+    // Map settings
+    this.mapScale = 0.45;
+    this.cameraZoom = 1.5;
 
-        this.interactionZones = [];
-        this.investigatedObjects = new Set();
+    this.interactionZones = [];
+    this.investigatedObjects = new Set();
 
-        this.requiredObjects = [
-            'TV',
-            'MedicalReport',
-            'BloodMonitor',
-            'PersonalMessage',
-            'Entrance',
-            'ExitDoor'
-        ];
+    this.requiredObjects = [
+        'TV',
+        'MedicalReport',
+        'BloodMonitor',
+        'PersonalMessage',
+        'Entrance',
+        'ExitDoor'
+    ];
 
-        this.currentInteraction = null;
+    this.currentInteraction = null;
 
-        const tiledMap = this.make.tilemap({
-            key: 'bloodRoomAMap'
-        });
+    const tiledMap = this.make.tilemap({
+        key: 'bloodRoomAMap'
+    });
 
-        // Background
-        const map = this.add.image(0, 0, 'bloodRoomA')
-            .setOrigin(0, 0)
-            .setScale(this.mapScale);
+    // Background
+    const map = this.add.image(0, 0, 'bloodRoomA')
+        .setOrigin(0, 0)
+        .setScale(this.mapScale);
 
-        this.mapWidth = map.displayWidth;
-        this.mapHeight = map.displayHeight;
+    this.mapWidth = map.displayWidth;
+    this.mapHeight = map.displayHeight;
 
-        // Interaction layer
-        const interactionLayer =
-            tiledMap.getObjectLayer('Interactions');
+    // Interaction layer
+    const interactionLayer =
+        tiledMap.getObjectLayer('Interactions');
 
-        // Find entrance
-        const entrance = interactionLayer.objects.find(
-            object => object.name === 'Entrance'
-        );
+    // Find entrance
+    const entrance = interactionLayer.objects.find(
+        object => object.name === 'Entrance'
+    );
 
-        // Spawn player
-        this.player = this.physics.add.sprite(
-            (entrance.x + entrance.width / 2) * this.mapScale,
-            (entrance.y + entrance.height / 2) * this.mapScale,
-            'player1',
-            1
-        );
+    // Spawn player
+    this.player = this.physics.add.sprite(
+        (entrance.x + entrance.width / 2) * this.mapScale,
+        (entrance.y + entrance.height / 2) * this.mapScale,
+        'player1',
+        1
+    );
 
-        this.player.setSize(20, 16);
-        this.player.setOffset(14, 28);
-        this.player.setDepth(2);
+    this.player.setSize(20, 16);
+    this.player.setOffset(14, 28);
+    this.player.setDepth(2);
 
-        // World boundaries
-        this.physics.world.setBounds(
-            0,
-            0,
-            this.mapWidth,
-            this.mapHeight
-        );
+    // World boundaries
+    this.physics.world.setBounds(
+        0,
+        0,
+        this.mapWidth,
+        this.mapHeight
+    );
 
-        this.player.setCollideWorldBounds(true);
+    this.player.setCollideWorldBounds(true);
 
-        // Collisions
-        this.createCollisions(tiledMap);
+    // Collisions
+    this.createCollisions(tiledMap);
 
-        // Interaction zones
-        this.createInteractionZones(interactionLayer);
+    // Interaction zones
+    this.createInteractionZones(interactionLayer);
 
-        // Animations
-        this.createPlayerAnimations();
+    // Animations
+    this.createPlayerAnimations();
 
-        // Camera
-        this.cameras.main.setBackgroundColor('#000000');
+    // Main camera
+    this.cameras.main.setBackgroundColor('#000000');
 
-        this.cameras.main.setBounds(
-            0,
-            0,
-            this.mapWidth,
-            this.mapHeight
-        );
+    this.cameras.main.setBounds(
+        0,
+        0,
+        this.mapWidth,
+        this.mapHeight
+    );
 
-        this.cameras.main.setZoom(this.cameraZoom);
+    this.cameras.main.setZoom(this.cameraZoom);
 
-        this.cameras.main.startFollow(
-            this.player,
-            true,
-            0.1,
-            0.1
-        );
+    this.cameras.main.startFollow(
+        this.player,
+        true,
+        0.1,
+        0.1
+    );
 
-        // Controls
-        this.cursors = this.input.keyboard.createCursorKeys();
+    // Controls
+    this.cursors = this.input.keyboard.createCursorKeys();
 
-        this.wasd = this.input.keyboard.addKeys({
-            up: 'W',
-            down: 'S',
-            left: 'A',
-            right: 'D'
-        });
+    this.wasd = this.input.keyboard.addKeys({
+        up: 'W',
+        down: 'S',
+        left: 'A',
+        right: 'D'
+    });
 
-        this.interactKey =
-            this.input.keyboard.addKey('Z');
+    this.interactKey =
+        this.input.keyboard.addKey('Z');
 
-        // Interaction prompt
-        this.interactionPrompt = this.add.text(
-            0,
-            0,
-            '',
-            {
-                fontFamily: 'monospace',
-                fontSize: '12px',
-                color: '#ffffff',
-                backgroundColor: '#000000',
-                padding: {
-                    x: 6,
-                    y: 4
-                }
+    // Interaction prompt
+    this.interactionPrompt = this.add.text(
+        0,
+        0,
+        '',
+        {
+            fontFamily: 'monospace',
+            fontSize: '12px',
+            color: '#ffffff',
+            backgroundColor: '#000000',
+            padding: {
+                x: 6,
+                y: 4
             }
-        )
-            .setOrigin(0.5)
-            .setDepth(10)
-            .setVisible(false);
-        // Separate UI camera
-        this.uiCamera = this.cameras.add(0, 0, 768, 512);
-        this.uiCamera.setZoom(1);
+        }
+    )
+        .setOrigin(0.5)
+        .setDepth(10)
+        .setVisible(false);
 
-        // Ignore existing world objects in the UI camera
-        this.uiCamera.ignore([...this.children.list]);
+    // Separate UI camera
+    this.uiCamera = this.cameras.add(0, 0, 768, 512);
+    this.uiCamera.setZoom(1);
 
-        // Dialogue system
-        this.dialogueSystem = new DialogueSystem(this);
+    // Ignore existing world objects in the UI camera
+    this.uiCamera.ignore([...this.children.list]);
 
-        // Prevent the main camera from rendering dialogue
-        this.cameras.main.ignore(this.dialogueSystem.elements);
-        this.bloodGame = bloodGame;
+    // Dialogue system
+    this.dialogueSystem = new DialogueSystem(this);
 
-        this.bloodGameUI = new BloodGameUI(
-            this,
-            this.bloodGame,
-            'player1'
-        );
-        this.cameras.main.fadeIn(1000, 0, 0, 0);
-    }
+    // Prevent the main camera from rendering dialogue
+    this.cameras.main.ignore(this.dialogueSystem.elements);
+
+    // Blood game system
+    this.bloodGame = bloodGame;
+
+    this.bloodGameUI = new BloodGameUI(
+        this,
+        this.bloodGame,
+        'player1'
+    );
+
+    // Popup system
+    this.popupSystem = new LaboratoryUI(this, {
+        closeKey: 'Z',
+        uiCamera: this.uiCamera
+    });
+
+    // Fade in
+    this.cameras.main.fadeIn(1000, 0, 0, 0);
+}
 
     update() {
+if (this.popupSystem.isOpen) {
+    this.player.setVelocity(0);
+    this.player.anims.stop();
+    this.interactionPrompt.setVisible(false);
+
+    if (Phaser.Input.Keyboard.JustDown(this.interactKey)) {
+        this.popupSystem.close();
+
+        this.showClueDialogue(this.currentInteraction);
+    }
+
+    return;
+}
         if (this.bloodGameUI?.isActive) {
             this.player.setVelocity(0);
             this.player.anims.stop();
@@ -312,6 +341,17 @@ export default class BloodRoomAScene extends Phaser.Scene {
     isBloodTrialComplete() {
         return this.bloodGame.state.status === 'won';
     }
+    showClueDialogue(name) {
+    switch (name) {
+        case 'MedicalReport':
+            this.dialogueSystem.start([
+                "Sixty units... That's the maximum either of us can survive.",
+                "We need to extract a hundred units between us.",
+                "If either of us exceeds sixty, we could die."
+            ], 'PLAYER 1');
+            break;
+    }
+}
     handleInteraction(name) {
         this.currentInteraction = name;
 
@@ -327,13 +367,8 @@ export default class BloodRoomAScene extends Phaser.Scene {
                 break;
 
             case 'MedicalReport':
-                this.dialogueSystem.start([
-                    "CONFIDENTIAL - SUBJECT 01",
-                    "Maximum extraction tolerance: 60 units.",
-                    "Exceeding this threshold will result in irreversible system failure.",
-                    "This threshold applies to both subjects."
-                ], 'MEDICAL REPORT');
-                break;
+    this.popupSystem.open('medicalReport');
+    break;
 
             case 'BloodMonitor':
                 this.dialogueSystem.start([
@@ -389,18 +424,18 @@ export default class BloodRoomAScene extends Phaser.Scene {
                 break;
 
             case 'ExitDoor':
-    if (this.isBloodTrialComplete()) {
-        this.dialogueSystem.start(
-            ['The door is unlocked. I can finally leave.'],
-            'PLAYER 1'
-        );
-    } else {
-        this.dialogueSystem.start(
-            ["It's locked. There must be a way to open it."],
-            'PLAYER 1'
-        );
-    }
-    break;
+                if (this.isBloodTrialComplete()) {
+                    this.dialogueSystem.start(
+                        ['The door is unlocked. I can finally leave.'],
+                        'PLAYER 1'
+                    );
+                } else {
+                    this.dialogueSystem.start(
+                        ["It's locked. There must be a way to open it."],
+                        'PLAYER 1'
+                    );
+                }
+                break;
         }
     }
     canActivateBloodChair() {
