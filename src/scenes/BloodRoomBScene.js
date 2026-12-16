@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import DialogueSystem from '../systems/DialogueSystem';
 import BloodGameUI from '../systems/BloodGameUI';
 import { bloodGame } from '../systems/BloodGameSystem';
+import LaboratoryUI from '../systems/LaboratoryUI';
 
 export default class BloodRoomBScene extends Phaser.Scene {
     constructor() {
@@ -9,14 +10,34 @@ export default class BloodRoomBScene extends Phaser.Scene {
     }
 
     preload() {
+        // Visual clues
+        this.load.image(
+            'machineBlueprintRB',
+            '/assets/puzzles/bloodRoomB/machine_blueprint.png'
+        );
+
+        this.load.image(
+            'systemTerminalRB',
+            '/assets/puzzles/bloodRoomB/system_terminal.png'
+        );
+
+        this.load.image(
+            'personalMessageRB',
+            '/assets/puzzles/bloodRoomB/personal_message_RB.png'
+        );
+
+        // Blood game assets
         this.load.image(
             'bloodTerminal',
             '/assets/puzzles/bloodGame/blood_terminal.png'
         );
+
         this.load.image(
-    'bloodTerminalContinue',
-    '/assets/puzzles/bloodGame/blood_terminal_continue.png'
-);
+            'bloodTerminalContinue',
+            '/assets/puzzles/bloodGame/blood_terminal_continue.png'
+        );
+
+        // Room assets
         this.load.image(
             'bloodRoomB',
             '/assets/maps/BloodRoomB.png'
@@ -27,6 +48,7 @@ export default class BloodRoomBScene extends Phaser.Scene {
             '/assets/maps/BloodRoomB.json'
         );
 
+        // Player sprite
         if (!this.textures.exists('player2')) {
             this.load.spritesheet(
                 'player2',
@@ -110,7 +132,7 @@ export default class BloodRoomBScene extends Phaser.Scene {
         // Animations
         this.createPlayerAnimations();
 
-        // Camera
+        // Main camera
         this.cameras.main.setBackgroundColor('#000000');
 
         this.cameras.main.setBounds(
@@ -182,6 +204,8 @@ export default class BloodRoomBScene extends Phaser.Scene {
         this.cameras.main.ignore(
             this.dialogueSystem.elements
         );
+
+        // Blood game system
         this.bloodGame = bloodGame;
 
         this.bloodGameUI = new BloodGameUI(
@@ -190,10 +214,40 @@ export default class BloodRoomBScene extends Phaser.Scene {
             'player2'
         );
 
+        // Visual clue popup system
+        this.popupSystem = new LaboratoryUI(this, {
+            closeKey: 'Z',
+            uiCamera: this.uiCamera
+        });
+
+        // Fade in
         this.cameras.main.fadeIn(1000, 0, 0, 0);
     }
 
     update() {
+        // Prevent movement while examining a visual clue
+        if (this.popupSystem.isOpen) {
+            this.player.setVelocity(0);
+            this.player.anims.stop();
+            this.interactionPrompt.setVisible(false);
+
+            if (
+                Phaser.Input.Keyboard.JustDown(
+                    this.interactKey
+                )
+            ) {
+                this.popupSystem.close();
+
+                // Start internal monologue
+                this.showClueDialogue(
+                    this.currentInteraction
+                );
+            }
+
+            return;
+        }
+
+        // Prevent movement during blood trial
         if (this.bloodGameUI?.isActive) {
             this.player.setVelocity(0);
             this.player.anims.stop();
@@ -201,6 +255,7 @@ export default class BloodRoomBScene extends Phaser.Scene {
 
             return;
         }
+
         // Prevent movement during dialogue
         if (this.dialogueSystem.isActive) {
             this.player.setVelocity(0);
@@ -215,7 +270,7 @@ export default class BloodRoomBScene extends Phaser.Scene {
             ) {
                 this.dialogueSystem.next();
 
-                // Register completed investigation
+                // Register investigation after dialogue finishes
                 if (!this.dialogueSystem.isActive) {
                     if (
                         this.requiredObjects.includes(
@@ -327,9 +382,53 @@ export default class BloodRoomBScene extends Phaser.Scene {
             this.handleInteraction(nearby.name);
         }
     }
-isBloodTrialComplete() {
-    return this.bloodGame.state.status === 'won';
-}
+
+    isBloodTrialComplete() {
+        return this.bloodGame.state.status === 'won';
+    }
+
+    // Internal monologues after examining visual clues
+    showClueDialogue(name) {
+        switch (name) {
+            case 'MachineBlueprint':
+                this.dialogueSystem.start([
+                    "A hundred units across multiple rounds... That's what the machine needs.",
+                    "If we both choose DONATE, the round's extraction is divided equally.",
+                    "If one of us chooses TRANSFER, the other takes the entire burden.",
+                    "If we both choose TRANSFER, nothing is collected and the round repeats.",
+                    "Once we submit our decisions, there's no going back."
+                ], 'PLAYER 2');
+                break;
+
+            case 'SystemTerminal':
+                this.dialogueSystem.start([
+                    "Subject 017... That number again.",
+                    "Experiment 04. It's the same experiment we found in the laboratory.",
+                    "They declared the subject dead, but there's no recorded cause of death.",
+                    "Why is the record sealed? What are they hiding?"
+                ], 'PLAYER 2');
+                break;
+
+            case 'PersonalMessage':
+                this.dialogueSystem.start([
+                    "Not as loyal as I pretend to be?",
+                    "Whoever wrote this wants me to question my friend.",
+                    "I don't even know how much either of us can survive.",
+                    "I have to trust them. What other choice do I have?"
+                ], 'PLAYER 2');
+                break;
+
+            default:
+                console.warn(
+                    'No clue dialogue found:',
+                    name
+                );
+
+                this.currentInteraction = null;
+                break;
+        }
+    }
+
     handleInteraction(name) {
         this.currentInteraction = name;
 
@@ -345,49 +444,36 @@ isBloodTrialComplete() {
                 break;
 
             case 'MachineBlueprint':
-                this.dialogueSystem.start([
-                    "CONFIDENTIAL - SUBJECT 02",
-                    "EXTRACTION DISTRIBUTION PROTOCOL",
-                    "Each subject must choose between DONATE and TRANSFER.",
-                    "If both subjects choose DONATE, the required contribution is divided equally.",
-                    "If one subject chooses DONATE and the other chooses TRANSFER, the donor bears the entire contribution.",
-                    "If both subjects choose TRANSFER, no contribution is collected and the round must be repeated.",
-                    "All submitted decisions are irreversible."
-                ], 'MACHINE BLUEPRINT');
+                this.popupSystem.open(
+                    'machineBlueprintRB'
+                );
                 break;
 
             case 'SystemTerminal':
-                this.dialogueSystem.start([
-                    "Required collective contribution: 100 units.",
-                    "Current contribution: 0/100.",
-                    "Exit authorization: DENIED.",
-                    "Both subjects must activate their extraction terminals to initiate the procedure."
-                ], 'EXTRACTION SYSTEM');
+                this.popupSystem.open(
+                    'systemTerminalRB'
+                );
                 break;
 
             case 'PersonalMessage':
-                this.dialogueSystem.start([
-                    "Your companion knows exactly how much you can endure.",
-                    "Whether they respect that limit is entirely up to them."
-                ], 'UNKNOWN');
+                this.popupSystem.open(
+                    'personalMessageRB'
+                );
                 break;
 
             case 'BloodChair':
                 if (this.isBloodTrialComplete()) {
-    this.dialogueSystem.start(
-        ['The extraction is complete. I need to get out of here.'],
-        'PLAYER B'
-    );
-    break;
-}
+                    this.dialogueSystem.start([
+                        "The extraction is complete. I need to get out of here."
+                    ], 'PLAYER 2');
+
+                    break;
+                }
 
                 if (!this.canActivateBloodChair()) {
-                    this.dialogueSystem.start(
-                        [
-                            'I should investigate the rest of the room before activating this thing.'
-                        ],
-                        'PLAYER 2'
-                    );
+                    this.dialogueSystem.start([
+                        "I should investigate the rest of the room before activating this thing."
+                    ], 'PLAYER 2');
 
                     break;
                 }
@@ -409,18 +495,17 @@ isBloodTrialComplete() {
                 break;
 
             case 'ExitDoor':
-    if (this.isBloodTrialComplete()) {
-        this.dialogueSystem.start(
-            ['The door is unlocked. I can finally leave.'],
-            'PLAYER 2'
-        );
-    } else {
-        this.dialogueSystem.start(
-            ["It's locked. There must be a way to open it."],
-            'PLAYER 2'
-        );
-    }
-    break;
+                if (this.isBloodTrialComplete()) {
+                    this.dialogueSystem.start([
+                        "The door is unlocked. I can finally leave."
+                    ], 'PLAYER 2');
+                } else {
+                    this.dialogueSystem.start([
+                        "It's locked. There must be a way to open it."
+                    ], 'PLAYER 2');
+                }
+
+                break;
         }
     }
 
