@@ -501,47 +501,6 @@
          "name":"Interactions",
          "objects":[
                 {
-                 "height":0,
-                 "id":40,
-                 "name":"",
-                 "opacity":1,
-                 "polygon":[
-                        {
-                         "x":0,
-                         "y":0
-                        }, 
-                        {
-                         "x":-93.3333333333333,
-                         "y":25.3333333333333
-                        }, 
-                        {
-                         "x":-65.3333333333333,
-                         "y":82
-                        }, 
-                        {
-                         "x":36,
-                         "y":126.666666666667
-                        }, 
-                        {
-                         "x":154,
-                         "y":126.666666666667
-                        }, 
-                        {
-                         "x":155.333333333333,
-                         "y":82
-                        }, 
-                        {
-                         "x":118.666666666667,
-                         "y":58.6666666666667
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":1482.66666666667,
-                 "y":157.333333333333
-                }, 
-                {
                  "height":68,
                  "id":41,
                  "name":"Entrance",
@@ -603,8 +562,8 @@
                 }, 
                 {
                  "height":0,
-                 "id":46,
-                 "name":"BloodChair",
+                 "id":47,
+                 "name":"TV",
                  "opacity":1,
                  "polygon":[
                         {
@@ -612,39 +571,35 @@
                          "y":0
                         }, 
                         {
-                         "x":1,
-                         "y":82
+                         "x":-88,
+                         "y":66
                         }, 
                         {
-                         "x":138,
-                         "y":84
+                         "x":118,
+                         "y":148
                         }, 
                         {
-                         "x":136,
-                         "y":2
-                        }, 
-                        {
-                         "x":223,
-                         "y":2
-                        }, 
-                        {
-                         "x":227,
-                         "y":173
-                        }, 
-                        {
-                         "x":-94,
-                         "y":172
-                        }, 
-                        {
-                         "x":-94,
-                         "y":-1
+                         "x":183,
+                         "y":74
                         }],
                  "rotation":0,
                  "type":"",
                  "visible":true,
                  "width":0,
-                 "x":782,
-                 "y":260
+                 "x":1476,
+                 "y":177
+                }, 
+                {
+                 "height":175.5,
+                 "id":49,
+                 "name":"BloodChair",
+                 "opacity":1,
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":321,
+                 "x":692.5,
+                 "y":254.5
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -653,7 +608,7 @@
          "y":0
         }],
  "nextlayerid":6,
- "nextobjectid":47,
+ "nextobjectid":50,
  "orientation":"orthogonal",
  "renderorder":"right-down",
  "tiledversion":"1.12.2",
