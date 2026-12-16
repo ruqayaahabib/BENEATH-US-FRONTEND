@@ -36,10 +36,12 @@ export default function GamePage() {
             },
 
             scene: [
+                                BloodRoomAScene,
+
+                                LaboratoryScene,
+
                 GameScene,
                 Hallway01Scene,
-                LaboratoryScene,
-                BloodRoomAScene,
                 BloodRoomBScene,
                 MazeScene,
                 GameOverScene
