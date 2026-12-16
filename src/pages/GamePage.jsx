@@ -6,6 +6,7 @@ import Hallway01Scene from '../scenes/Hallway01Scene';
 import LaboratoryScene from '../scenes/LaboratoryScene';
 import BloodRoomAScene from '../scenes/BloodRoomAScene';
 import BloodRoomBScene from '../scenes/BloodRoomBScene';
+import MazeScene from '../scenes/MazeScene';
 
 export default function GamePage() {
     const gameContainer = useRef(null);
@@ -34,12 +35,13 @@ export default function GamePage() {
             },
 
             scene: [
-    GameScene,
-    Hallway01Scene,
-    LaboratoryScene,
-    BloodRoomAScene,
-    BloodRoomBScene
-]
+                GameScene,
+                Hallway01Scene,
+                LaboratoryScene,
+                BloodRoomAScene,
+                BloodRoomBScene,
+                MazeScene
+            ]
         };
 
         const game = new Phaser.Game(config);
