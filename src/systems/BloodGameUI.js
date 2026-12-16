@@ -5,6 +5,7 @@ export default class BloodGameUI {
         this.playerId = playerId;
 
         this.isActive = false;
+        this.defeatTriggered = false;
         this.elements = [];
         this.progressSegments = [];
 
@@ -573,12 +574,30 @@ export default class BloodGameUI {
                 this.companionText.setText(
                     'TERMINATED'
                 );
-
+                this.triggerDefeat();
                 break;
         }
     }
 
-    // Remove the interface and event subscription
+    triggerDefeat() {
+        if (this.defeatTriggered) {
+            return;
+        }
+
+        this.defeatTriggered = true;
+
+        this.scene.time.delayedCall(5000, () => {
+            this.scene.cameras.cameras.forEach(camera => {
+                camera.fadeOut(1500, 0, 0, 0);
+            });
+
+            this.scene.time.delayedCall(1500, () => {
+                this.scene.scene.start('GameOverScene', {
+                    message: 'NEITHER OF YOU MADE IT.'
+                });
+            });
+        });
+    }
     destroy() {
         this.isActive = false;
 
