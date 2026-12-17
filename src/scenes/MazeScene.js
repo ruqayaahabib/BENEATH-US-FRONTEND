@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import DialogueSystem from '../systems/DialogueSystem';
 import MazeKeySystem from '../systems/MazeKeySystem';
 import MazePanelSystem from '../systems/MazePanelSystem';
+import MazeCreatureSystem from '../systems/MazeCreatureSystem';
 
 export default class MazeScene extends Phaser.Scene {
     constructor() {
@@ -23,6 +24,7 @@ export default class MazeScene extends Phaser.Scene {
         this.load.spritesheet('mazeRadio', '/assets/puzzles/maze/walkie_talkie.png', { frameWidth: 24, frameHeight: 52 });
         this.load.image('mazeConsole', '/assets/puzzles/maze/console.png');
         this.load.image('mazeKey', '/assets/puzzles/maze/maze_key.png');
+        this.load.spritesheet('mazeCreature', '/assets/puzzles/maze/maze_creature_walk.png', { frameWidth: 46, frameHeight: 62 });
 
         // Entrance door = the SAME door pictures as room 1 (no copies)
         this.load.image('mazeDoorLockedSrc', '/assets/puzzles/room01/doors/door_locked.png');
@@ -42,9 +44,15 @@ export default class MazeScene extends Phaser.Scene {
 
     create() {
         const map = this.make.tilemap({ key: 'mazeMap' });
+        this.map = map;
+
+        // Reset the creature / blackout state (in case the scene restarts)
+        this.isCaught = false;
+        this.lightsOut = false;
+        this.lightsFlicker = false;
 
         // Keep all maze pixel art crisp (no blurry smoothing)
-        ['mazeHD', 'mazeElevatorBack', 'mazeElevatorDoors', 'mazeConsole', 'mazeKey'].forEach((key) => {
+        ['mazeHD', 'mazeElevatorBack', 'mazeElevatorDoors', 'mazeConsole', 'mazeKey', 'mazeCreature'].forEach((key) => {
             this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
         });
 
@@ -148,6 +156,13 @@ export default class MazeScene extends Phaser.Scene {
         // ---- Control panel (only one key is real) ----
         this.panelSystem = new MazePanelSystem(this, this.panelObject, this.keySystem);
 
+        // ---- Creature (starts deep in the maze, at the bottom spot) ----
+        const creatureSpot = this.puzzleStations.find(spot => spot.name === 'Puzzle4');
+        this.creatureSystem = new MazeCreatureSystem(this, {
+            x: creatureSpot.x + creatureSpot.width / 2,
+            y: creatureSpot.y + creatureSpot.height
+        });
+
         // When the real key is used, only that player may enter the elevator
         this.events.on('panelUnlocked', (survivorName) => {
             this.blockOtherPlayer(survivorName);
@@ -159,7 +174,6 @@ export default class MazeScene extends Phaser.Scene {
         this.physics.add.existing(this.elevatorFrontZone, true);
         this.uiCamera.ignore(this.elevatorFrontZone);
 
-        this.map = map;
         this.spawn = spawn;
     }
 
@@ -331,8 +345,20 @@ export default class MazeScene extends Phaser.Scene {
         // 1. Fill the whole screen with darkness
         ctx.globalCompositeOperation = 'source-over';
         ctx.clearRect(0, 0, w, h);
+
+        // Blackout: completely black, no light at all
+        if (this.lightsOut) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 1)';
+            ctx.fillRect(0, 0, w, h);
+            this.darkTexture.refresh();
+            return;
+        }
+
         ctx.fillStyle = `rgba(0, 0, 0, ${this.darkAmount})`;
         ctx.fillRect(0, 0, w, h);
+
+        // Flicker before a blackout: the lights shrink for a moment
+        const radius = this.lightsFlicker ? this.lightRadius * 0.4 : this.lightRadius;
 
         // 2. Cut a soft round hole around each player
         ctx.globalCompositeOperation = 'destination-out';
@@ -341,14 +367,14 @@ export default class MazeScene extends Phaser.Scene {
             const x = (player.x - cam.worldView.x) * cam.zoom;
             const y = (player.y - cam.worldView.y) * cam.zoom;
 
-            const glow = ctx.createRadialGradient(x, y, 0, x, y, this.lightRadius);
+            const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
             glow.addColorStop(0, 'rgba(0, 0, 0, 1)');
             glow.addColorStop(0.5, 'rgba(0, 0, 0, 0.8)');
             glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
 
             ctx.fillStyle = glow;
             ctx.beginPath();
-            ctx.arc(x, y, this.lightRadius, 0, Math.PI * 2);
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
             ctx.fill();
         });
 
@@ -457,6 +483,12 @@ export default class MazeScene extends Phaser.Scene {
     }
 
     update() {
+        // Caught by the creature: nothing else happens (Game Over is coming)
+        if (this.isCaught) {
+            this.drawDarkness();
+            return;
+        }
+
         // Lock movement during dialogue (same as room 1)
         if (this.dialogue.isActive) {
             this.player1.setVelocity(0);
@@ -519,6 +551,9 @@ export default class MazeScene extends Phaser.Scene {
                 this.keySystem.pickUp(nearby.key, nearby.playerName);
             }
         }
+
+        // Creature: draw order + catching players
+        this.creatureSystem.update();
 
         // Light follows the players
         this.drawDarkness();
