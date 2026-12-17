@@ -1,12 +1,12 @@
 export default class HallwayDialogueSystem {
-    constructor(scene, interactionLayer, mapScale) {
+    constructor(scene, interactionLayer, mapScale, conversations = null) {
         this.scene = scene;
         this.zones = [];
         this.queue = [];
         this.isActive = false;
 
-        // Temporary dialogue for testing
-        this.conversations = {
+        // Use custom conversations or default Hallway 01 dialogue
+        this.conversations = conversations ?? {
             Dialogue1: [
                 {
                     speaker: 'Player 1',

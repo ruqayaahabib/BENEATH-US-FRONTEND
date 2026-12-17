@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import HallwayDialogueSystem from '../systems/HallwayDialogueSystem';
 
 export default class Hallway02Scene extends Phaser.Scene {
     constructor() {
@@ -133,6 +134,71 @@ export default class Hallway02Scene extends Phaser.Scene {
 
         // Load collisions
         this.createHallwayCollisions(tiledMap);
+        // Hallway 02 conversations
+const conversations = {
+    Dialogue1: [
+        {
+            speaker: 'Player 1',
+            text: 'What the hell were they doing in that laboratory?'
+        },
+        {
+            speaker: 'Player 2',
+            text: 'Those weren’t ordinary experiments.'
+        },
+        {
+            speaker: 'Player 1',
+            text: 'Do you think whoever brought us here was involved?'
+        },
+        {
+            speaker: 'Player 2',
+            text: 'I don’t know. But I don’t want to end up like those subjects.'
+        }
+    ],
+
+    Dialogue2: [
+        {
+            speaker: 'Player 2',
+            text: 'That record we found... Subject 017.'
+        },
+        {
+            speaker: 'Player 1',
+            text: 'They said the transformation was complete.'
+        },
+        {
+            speaker: 'Player 2',
+            text: 'What kind of transformation were they talking about?'
+        },
+        {
+            speaker: 'Player 1',
+            text: 'I have a feeling we’re going to find out.'
+        }
+    ],
+
+    Dialogue3: [
+        {
+            speaker: 'Player 2',
+            text: 'Wait. Do you hear that?'
+        },
+        {
+            speaker: 'Player 1',
+            text: 'Something’s coming from the vents.'
+        },
+        {
+            speaker: 'Player 2',
+            text: 'I don’t like this. We should hurry.'
+        }
+    ]
+};
+
+// Initialize automatic dialogue system
+if (interactionLayer) {
+    this.hallwayDialogue = new HallwayDialogueSystem(
+        this,
+        interactionLayer,
+        this.mapScale,
+        conversations
+    );
+}
 
         // Camera boundaries
         this.cameras.main.setBounds(
@@ -202,6 +268,13 @@ export default class Hallway02Scene extends Phaser.Scene {
             this.mapWidth / 2,
             this.player1.y
         );
+        // Check automatic dialogue triggers
+if (this.hallwayDialogue) {
+    this.hallwayDialogue.update(
+        this.player1,
+        this.player2
+    );
+}
     }
 
     // Create collisions from Tiled
