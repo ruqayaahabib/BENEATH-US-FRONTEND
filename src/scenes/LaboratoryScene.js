@@ -240,18 +240,15 @@ export default class LaboratoryScene extends Phaser.Scene {
 
         // Map interaction names to popup images
         this.popupImages = {
-            Corpse: 'labTag',
-            ResearchBoard: 'labBoard',
-            DoctorNotes: 'labDiary',
-            Analyzer: 'labAnalyzer',
+            body: 'labTag',
+            board: 'labBoard',
+            table: 'labDiary',
+            Desk: 'labAnalyzer',
             Exit: 'labExit'
         };
-
-        // Z - Inspect clues
+        
+        // Z - Interact with objects and exit
         this.inspectKey = this.input.keyboard.addKey('Z');
-        // E - Interact with exit
-        this.interactKey = this.input.keyboard.addKey('E');
-
 
         // ------------------------------------
         // INTERACTION PROMPTS
@@ -282,6 +279,7 @@ export default class LaboratoryScene extends Phaser.Scene {
     // FIND NEARBY INTERACTION
     getNearbyInteraction(player) {
         for (const object of this.interactions) {
+            if (!this.popupImages[object.name]) continue;
             // Add extra interaction distance
             const area = new Phaser.Geom.Rectangle(
                 object.x - 32,
@@ -309,21 +307,13 @@ export default class LaboratoryScene extends Phaser.Scene {
     // UPDATE INTERACTION PROMPT
     updateInteractionPrompt(player, prompt, nearby) {
 
-        if (nearby) {
-            // Exit door interaction
-            if (nearby.name === 'Exit') {
-                prompt.setText('Press E to interact');
-            } else {
-                // Clue interaction
-                prompt.setText('Press Z to inspect');
-            }
-
-            // Display prompt above the player
-            prompt.setPosition( player.x,player.y - 35);
+        if (nearby){
+            prompt.setText('Press Z to interact');
+            prompt.setPosition(player.x, player.y - 35);
             prompt.setVisible(true);
 
-        } else {
-            // Hide prompt when player moves away
+        } 
+        else{
             prompt.setVisible(false);
         }
     }
@@ -344,8 +334,8 @@ export default class LaboratoryScene extends Phaser.Scene {
             this.prompt1.setVisible(false);
             this.prompt2.setVisible(false);
 
-            // E - Close popup
-            if (Phaser.Input.Keyboard.JustDown(this.interactKey)) {
+            // Z - Close popup
+            if (Phaser.Input.Keyboard.JustDown(this.inspectKey)) {
                 this.laboratoryUI.close();
             }
 
@@ -419,12 +409,11 @@ export default class LaboratoryScene extends Phaser.Scene {
             nearby2
         );
 
-        // ------------------------------------
-        // Z - INSPECT CLUES
+       // ------------------------------------
+       //Z - ALL INTERACTIONS
+
         if (Phaser.Input.Keyboard.JustDown(this.inspectKey)) {
-            const nearby = [nearby1, nearby2].find(
-                object => object && object.name !== 'Exit'
-            );
+            const nearby = nearby1 ?? nearby2;
             if (nearby) {
                 const imageKey = this.popupImages[nearby.name];
                 if (imageKey) {
@@ -432,13 +421,6 @@ export default class LaboratoryScene extends Phaser.Scene {
                 }
             }
         }
-
-        // ------------------------------------
-        // E - EXIT INTERACTION
-        if (Phaser.Input.Keyboard.JustDown(this.interactKey)) {
-            if (nearby1?.name === 'Exit' || nearby2?.name === 'Exit') {
-                this.laboratoryUI.open('labExit');
-            }
-        }
+        
     }
 }
