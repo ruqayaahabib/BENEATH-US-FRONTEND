@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import LaboratoryUI from '../systems/LaboratoryUI';
-
+import DialogueSystem from '../systems/DialogueSystem';
 export default class LaboratoryScene extends Phaser.Scene {
 
     constructor() {
@@ -56,11 +56,9 @@ export default class LaboratoryScene extends Phaser.Scene {
 
 
     create() {
-        this.laboratoryUI = new LaboratoryUI(this);
 
-        // =========================
+        // ------------------------------------
         // MAP AND BACKGROUND
-        // =========================
 
         const map = this.make.tilemap({
             key: 'laboratoryMap'
@@ -104,7 +102,6 @@ export default class LaboratoryScene extends Phaser.Scene {
         this.player1.setSize(20, 16);
         this.player1.setOffset(14, 28);
         this.player1.setScale(2);
-
 
         // Create Player 2
         this.player2 = this.physics.add.sprite(
@@ -215,7 +212,7 @@ export default class LaboratoryScene extends Phaser.Scene {
 
         // ------------------------------------
         // CAMERA
-        this.cameras.main.setZoom(1);
+        this.cameras.main.setZoom(1)
 
         this.cameras.main.startFollow(this.player1);
 
@@ -242,7 +239,6 @@ export default class LaboratoryScene extends Phaser.Scene {
         this.popupImages = {
             body: 'labTag',
             board: 'labBoard',
-            table: 'labDiary',
             Desk: 'labAnalyzer',
             Exit: 'labExit'
         };
@@ -255,23 +251,39 @@ export default class LaboratoryScene extends Phaser.Scene {
 
         // Player 1 prompt
         this.prompt1 = this.add.text(0, 0, '', {
-            fontFamily: 'Arial',
-            fontSize: '12px',
+            fontSize: '15px',
             color: '#ffffff',
             backgroundColor: '#000000',
             padding: { x: 6, y: 4 }
-            
-        }).setOrigin(0.5).setDepth(10).setVisible(false);
-
+        }).setOrigin(0.5).setDepth(10).setVisible(false)
 
         // Player 2 prompt
         this.prompt2 = this.add.text(0, 0, '', {
-            fontFamily: 'Arial',
-            fontSize: '12px',
+            fontSize: '15px',
             color: '#ffffff',
             backgroundColor: '#000000',
-            padding: {x: 6,y: 4 }
-        }).setOrigin(0.5).setDepth(10).setVisible(false);
+            padding: { x: 6, y: 4 }
+        }).setOrigin(0.5).setDepth(10).setVisible(false)
+
+        // UI camera
+        this.uiCamera = this.cameras.add(
+            0, 0, this.scale.width, this.scale.height
+        )
+
+        this.uiCamera.setZoom(1)
+        this.uiCamera.ignore(this.children.list)
+
+        // Dialogue system
+        this.dialogue = new DialogueSystem(this)
+        this.cameras.main.ignore(this.dialogue.elements)
+
+        // Laboratory popup system
+        this.laboratoryUI = new LaboratoryUI(this, {
+            closeKey: 'Z',
+            uiCamera: this.uiCamera
+        })
+
+
     }
 
 
@@ -279,7 +291,7 @@ export default class LaboratoryScene extends Phaser.Scene {
     // FIND NEARBY INTERACTION
     getNearbyInteraction(player) {
         for (const object of this.interactions) {
-            if (!this.popupImages[object.name]) continue;
+            if (!this.popupImages[object.name] && object.name !== 'table') continue;
             // Add extra interaction distance
             const area = new Phaser.Geom.Rectangle(
                 object.x - 32,
@@ -306,14 +318,14 @@ export default class LaboratoryScene extends Phaser.Scene {
     // ------------------------------------
     // UPDATE INTERACTION PROMPT
     updateInteractionPrompt(player, prompt, nearby) {
-
-        if (nearby){
-            prompt.setText('Press Z to interact');
-            prompt.setPosition(player.x, player.y - 35);
+        if (nearby) {
+            prompt.setText('[ Z ] Interact');
+            prompt.setPosition(player.x, player.y - 30);
             prompt.setVisible(true);
 
         } 
-        else{
+        
+        else {
             prompt.setVisible(false);
         }
     }
@@ -324,6 +336,23 @@ export default class LaboratoryScene extends Phaser.Scene {
         // Reset player velocities
         this.player1.setVelocity(0);
         this.player2.setVelocity(0);
+
+        
+        // Dialogue is active
+        if (this.dialogue.isActive) {
+
+            this.player1.anims.stop();
+            this.player2.anims.stop();
+
+            this.prompt1.setVisible(false);
+            this.prompt2.setVisible(false);
+
+            if (Phaser.Input.Keyboard.JustDown(this.inspectKey)) {
+                this.dialogue.next();
+            }
+
+            return;
+        }
 
         // Pause player movement while a popup is open
         if (this.laboratoryUI.isOpen) {
@@ -409,18 +438,28 @@ export default class LaboratoryScene extends Phaser.Scene {
             nearby2
         );
 
-       // ------------------------------------
-       //Z - ALL INTERACTIONS
-
+        // Z - ALL INTERACTIONS
         if (Phaser.Input.Keyboard.JustDown(this.inspectKey)) {
-            const nearby = nearby1 ?? nearby2;
+            const nearby = nearby1 ?? nearby2
             if (nearby) {
-                const imageKey = this.popupImages[nearby.name];
+                if (nearby.name === 'table') {
+                    this.dialogue.start([
+                        'My research was never intended to cure humanity. It was intended to change it.',
+                        'Six compounds. Five successful reactions. That was all it took.',
+                        'The secret lies not in their sum, but in the difference between their values.',
+                        'The research board contains everything needed to reconstruct my experiment.',
+                        'Subject 017 was my greatest achievement... and my greatest mistake.'
+
+                    ], "DOCTOR'S LOG")
+                    return;
+                }
+                const imageKey = this.popupImages[nearby.name]
+
                 if (imageKey) {
-                    this.laboratoryUI.open(imageKey);
+                    this.laboratoryUI.open(imageKey)
                 }
             }
         }
-        
+
     }
 }
