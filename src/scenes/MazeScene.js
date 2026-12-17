@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import DialogueSystem from '../systems/DialogueSystem';
+import MazeKeySystem from '../systems/MazeKeySystem';
 
 export default class MazeScene extends Phaser.Scene {
     constructor() {
@@ -20,6 +21,7 @@ export default class MazeScene extends Phaser.Scene {
         this.load.spritesheet('mazeElevatorDoors', '/assets/puzzles/maze/elevator_doors.png', { frameWidth: 96, frameHeight: 88 });
         this.load.spritesheet('mazeRadio', '/assets/puzzles/maze/walkie_talkie.png', { frameWidth: 24, frameHeight: 52 });
         this.load.image('mazeConsole', '/assets/puzzles/maze/console.png');
+        this.load.image('mazeKey', '/assets/puzzles/maze/maze_key.png');
 
         // Entrance door = the SAME door pictures as room 1 (no copies)
         this.load.image('mazeDoorLockedSrc', '/assets/puzzles/room01/doors/door_locked.png');
@@ -41,7 +43,7 @@ export default class MazeScene extends Phaser.Scene {
         const map = this.make.tilemap({ key: 'mazeMap' });
 
         // Keep all maze pixel art crisp (no blurry smoothing)
-        ['mazeHD', 'mazeElevatorBack', 'mazeElevatorDoors', 'mazeConsole'].forEach((key) => {
+        ['mazeHD', 'mazeElevatorBack', 'mazeElevatorDoors', 'mazeConsole', 'mazeKey'].forEach((key) => {
             this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
         });
 
@@ -135,6 +137,12 @@ export default class MazeScene extends Phaser.Scene {
         // The team's dialogue box (typewriter text, [ Z ] CONTINUE)
         this.dialogue = new DialogueSystem(this);
         this.cameras.main.ignore(this.dialogue.elements);
+
+        // ---- Keys (2 keys hidden at 2 of the saved puzzle spots) ----
+        const keySpots = this.puzzleStations.filter(spot =>
+            ['Puzzle1', 'Puzzle3'].includes(spot.name)
+        );
+        this.keySystem = new MazeKeySystem(this, keySpots);
 
         this.map = map;
         this.spawn = spawn;
@@ -363,6 +371,42 @@ export default class MazeScene extends Phaser.Scene {
         }
     }
 
+    // Find what a player is standing next to (Player 1 is checked first)
+    findNearbyInteraction() {
+        const players = [
+            { sprite: this.player1, name: 'player1' },
+            { sprite: this.player2, name: 'player2' }
+        ];
+
+        for (const p of players) {
+            // Walkie-talkie
+            if (this.physics.overlap(p.sprite, this.radioZone)) {
+                return { type: 'radio', player: p.sprite, playerName: p.name, text: '[ Z ] Use walkie-talkie' };
+            }
+
+            // Key on the floor
+            const key = this.keySystem.getNearbyKey(p.sprite);
+
+            if (key) {
+                const text = this.keySystem.isHolding(p.name)
+                    ? 'You already carry a key'
+                    : '[ Z ] Pick up key';
+
+                return { type: 'key', key: key, player: p.sprite, playerName: p.name, text: text };
+            }
+        }
+
+        return null;
+    }
+
+    // Stop both players
+    stopPlayers() {
+        this.player1.setVelocity(0);
+        this.player2.setVelocity(0);
+        this.player1.anims.stop();
+        this.player2.anims.stop();
+    }
+
     update() {
         // Lock movement during dialogue (same as room 1)
         if (this.dialogue.isActive) {
@@ -389,29 +433,37 @@ export default class MazeScene extends Phaser.Scene {
         this.player1.setDepth(this.player1.y + 20);
         this.player2.setDepth(this.player2.y + 20);
 
-        // ---- Walkie-talkie ----
-        const nearRadio = this.physics.overlap(this.player1, this.radioZone);
+        // ---- Interactions (either player can use Z, like the laboratory) ----
         const pressedZ = Phaser.Input.Keyboard.JustDown(this.interact1);
+        const nearby = this.findNearbyInteraction();
 
-        this.interactionText.setVisible(nearRadio);
-        this.interactionText.setPosition(this.player1.x, this.player1.y - 30);
+        this.interactionText.setVisible(Boolean(nearby));
 
-        if (nearRadio && pressedZ) {
-            this.player1.setVelocity(0);
-            this.player2.setVelocity(0);
-            this.player1.anims.stop();
-            this.player2.anims.stop();
-            this.interactionText.setVisible(false);
+        if (nearby) {
+            this.interactionText.setText(nearby.text);
+            this.interactionText.setPosition(nearby.player.x, nearby.player.y - 30);
+        }
 
-            // One message at a time. Change these to your team's rules later.
-            this.dialogue.start([
-                'You made it this far. Well done.',
-                'Find the 4 puzzle terminals hidden in the maze.',
-                'Solve each one to get an item.',
-                'Bring the items to the control panel in the centre.',
-                'Then the elevator will open.',
-                'Stay together. The dark is not safe.'
-            ], 'WALKIE-TALKIE');
+        if (nearby && pressedZ) {
+            // Walkie-talkie: rules
+            if (nearby.type === 'radio') {
+                this.stopPlayers();
+                this.interactionText.setVisible(false);
+
+                // One message at a time (same dialogue box as room 1)
+                this.dialogue.start([
+                    'You made it this far. Well done.',
+                    'Two keys are hidden somewhere in this maze.',
+                    'Each of you must find one key.',
+                    'Bring both keys to the elevator in the centre.',
+                    'Stay together. The dark is not safe.'
+                ], 'WALKIE-TALKIE');
+            }
+
+            // Key on the floor
+            if (nearby.type === 'key') {
+                this.keySystem.pickUp(nearby.key, nearby.playerName);
+            }
         }
 
         // Light follows the players
