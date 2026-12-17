@@ -1,6 +1,10 @@
 import Phaser from 'phaser';
 import LaboratoryUI from '../systems/LaboratoryUI';
 import DialogueSystem from '../systems/DialogueSystem';
+import LaboratoryPuzzleSystem from '../systems/LaboratoryPuzzleSystem'
+import LaboratoryAnalyzerUI from '../systems/LaboratoryAnalyzerUI'
+import LaboratoryTerminalUI from '../systems/LaboratoryTerminalUI'
+
 export default class LaboratoryScene extends Phaser.Scene {
 
     constructor() {
@@ -32,6 +36,9 @@ export default class LaboratoryScene extends Phaser.Scene {
         this.load.image('labDiary', '/assets/puzzles/room02/diary.png');
         this.load.image('labAnalyzer', '/assets/puzzles/room02/analyzer.png');
         this.load.image('labExit', '/assets/puzzles/room02/exit.png');
+
+        this.load.image('labDoorLocked', '/assets/puzzles/room02/door/door_locked_lab.png')
+
 
         // Player 1 spritesheet
         this.load.spritesheet(
@@ -235,6 +242,24 @@ export default class LaboratoryScene extends Phaser.Scene {
         const interactionLayer = map.getObjectLayer('Interactions');
         this.interactions = interactionLayer?.objects ?? [];
 
+        // Laboratory exit door
+        const exitDoor = this.interactions.find(
+            object => object.name === 'Exit'
+        )
+
+        this.exitDoorSprite = this.add.image(
+            exitDoor.x + exitDoor.width / 2,
+            exitDoor.y + exitDoor.height / 2,
+            'labDoorLocked'
+        )
+
+        this.exitDoorSprite.setDisplaySize(
+            exitDoor.width,
+            exitDoor.height
+        )
+
+        this.exitDoorSprite.setDepth(1)
+
         // Map interaction names to popup images
         this.popupImages = {
             body: 'labTag',
@@ -283,6 +308,67 @@ export default class LaboratoryScene extends Phaser.Scene {
             uiCamera: this.uiCamera
         })
 
+        // Laboratory puzzle system
+        this.puzzleSystem = new LaboratoryPuzzleSystem()
+
+        // Compound analyzer interface
+        this.analyzerUI = new LaboratoryAnalyzerUI(
+            this,
+            this.puzzleSystem
+        )
+        // Laboratory security terminal
+        this.terminalUI = new LaboratoryTerminalUI(
+            this,
+            this.puzzleSystem
+        )
+
+        // Scene transition state
+        this.isTransitioning = false
+        this.exitWarningUntil = 0
+
+        // Move to the next hallway after solving the puzzle
+        this.events.once('terminalSolved', () => {
+            this.isTransitioning = true
+
+            this.player1.setVelocity(0)
+            this.player2.setVelocity(0)
+
+            this.player1.anims.stop()
+            this.player2.anims.stop()
+
+            this.time.delayedCall(1200, () => {
+                this.terminalUI.close()
+
+                this.prompt1.setVisible(false)
+                this.prompt2.setVisible(false)
+
+                this.cameras.main.fadeOut(1000, 0, 0, 0)
+
+                this.time.delayedCall(1000, () => {
+                    this.scene.start('Hallway02Scene')
+                })
+            })
+        })
+
+        // Experiment completion dialogue
+        this.events.once('experimentComplete', () => {
+
+            this.player1.setVelocity(0)
+            this.player2.setVelocity(0)
+
+            this.player1.anims.stop()
+            this.player2.anims.stop()
+
+            this.prompt1.setVisible(false)
+            this.prompt2.setVisible(false)
+
+            this.dialogue.start([
+                "Five letters... but they're not in the right order.",
+                "They must form a word.",
+                "Maybe that's the password to the security terminal."
+
+            ], 'PLAYER 1')
+        })
 
     }
 
@@ -319,23 +405,131 @@ export default class LaboratoryScene extends Phaser.Scene {
     // UPDATE INTERACTION PROMPT
     updateInteractionPrompt(player, prompt, nearby) {
         if (nearby) {
-            prompt.setText('[ Z ] Interact');
-            prompt.setPosition(player.x, player.y - 30);
-            prompt.setVisible(true);
 
-        } 
-        
+            if (nearby.name === 'Exit') {
+
+                if (this.time.now < this.exitWarningUntil) {
+                    prompt.setText('Both players must be here')
+                }
+                else {
+                    prompt.setText('[ Z ] Access terminal')
+                }
+
+            }
+            else {
+                prompt.setText('[ Z ] Interact')
+            }
+
+            prompt.setPosition(player.x, player.y - 30)
+            prompt.setVisible(true)
+        }
         else {
-            prompt.setVisible(false);
+            prompt.setVisible(false)
         }
     }
 
+    animateDoorOpening() {
+        const door = this.exitDoorSprite
+        const width = door.displayWidth
+        const height = door.displayHeight
+
+        door.setTexture('labDoorOpen')
+        door.setDisplaySize(width, height)
+
+        this.isDoorOpening = false
+        this.doorUnlocked = true
+    }
+
+    // Check if both players reached the exit
+    checkExit() {
+        if (!this.doorUnlocked) return
+
+        if (this.isTransitioning) return
+
+        const exit = this.interactions.find(
+            object => object.name === 'Exit'
+        )
+
+        if (!exit) return
+        const exitArea = new Phaser.Geom.Rectangle(
+            exit.x - 40,
+            exit.y - 40,
+            exit.width + 80,
+            exit.height + 80
+        )
+
+        const player1Nearby = exitArea.contains(
+            this.player1.body.center.x,
+            this.player1.body.center.y
+        )
+
+        const player2Nearby = exitArea.contains(
+            this.player2.body.center.x,
+            this.player2.body.center.y
+        )
+
+        if (player1Nearby && player2Nearby && Phaser.Input.Keyboard.JustDown(this.inspectKey)) 
+        {
+            this.isTransitioning = true
+            this.player1.setVelocity(0)
+            this.player2.setVelocity(0)
+
+            this.player1.anims.stop()
+            this.player2.anims.stop()
+
+            this.prompt1.setVisible(false)
+            this.prompt2.setVisible(false)
+
+            // Fade out
+            this.cameras.main.fadeOut(
+                1000, 0, 0, 0
+            )
+
+            // Start next hallway
+            this.time.delayedCall(1000, () => {
+                this.scene.start('Hallway02Scene')
+            })
+        }
+    }   
+
 
     update() {
-        const speed = 100;
+        const speed = 130;
         // Reset player velocities
         this.player1.setVelocity(0);
         this.player2.setVelocity(0);
+
+        // Prevent movement during scene transition
+        if (this.isTransitioning) return
+
+        // Security terminal is active
+        if (this.terminalUI.isActive) {
+
+            this.player1.anims.stop()
+            this.player2.anims.stop()
+
+            this.prompt1.setVisible(false)
+            this.prompt2.setVisible(false)
+
+            if (Phaser.Input.Keyboard.JustDown(this.inspectKey)) {
+                this.terminalUI.close()
+            }
+
+            return
+        }
+        // Compound analyzer is active
+        if (this.analyzerUI.isActive) {
+            this.player1.anims.stop()
+            this.player2.anims.stop()
+
+            this.prompt1.setVisible(false)
+            this.prompt2.setVisible(false)
+
+            if (!this.analyzerUI.isCompleting && Phaser.Input.Keyboard.JustDown(this.inspectKey)) {
+                this.analyzerUI.close()
+            }
+            return
+        }
 
         
         // Dialogue is active
@@ -419,6 +613,8 @@ export default class LaboratoryScene extends Phaser.Scene {
         }
 
 
+        if (this.isTransitioning) return
+
         // ------------------------------------
         // CHECK NEARBY INTERACTIONS
         const nearby1 = this.getNearbyInteraction(this.player1);
@@ -453,6 +649,28 @@ export default class LaboratoryScene extends Phaser.Scene {
                     ], "DOCTOR'S LOG")
                     return;
                 }
+                // Open interactive compound analyzer
+                if (nearby.name === 'Desk') {
+                    this.player1.setVelocity(0)
+                    this.player2.setVelocity(0)
+
+                    this.analyzerUI.open()
+                    return
+                }
+                // Open security terminal
+                if (nearby.name === 'Exit') {
+                    if (nearby1?.name !== 'Exit' || nearby2?.name !== 'Exit') {
+                        this.exitWarningUntil = this.time.now + 2000
+                        return
+                    }
+
+                    this.player1.setVelocity(0)
+                    this.player2.setVelocity(0)
+
+                    this.terminalUI.open()
+                    return
+                }
+
                 const imageKey = this.popupImages[nearby.name]
 
                 if (imageKey) {

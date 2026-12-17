@@ -37,9 +37,9 @@ export default function GamePage() {
             },
 
             scene: [
-                LaboratoryScene,
                 GameScene,
                 Hallway01Scene,
+                LaboratoryScene,
                 Hallway02Scene,
                 BloodRoomAScene,
                 BloodRoomBScene,
