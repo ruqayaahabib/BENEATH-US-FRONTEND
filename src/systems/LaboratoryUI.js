@@ -7,7 +7,7 @@ export default class LaboratoryUI {
         this.overlay = null;
         this.closeText = null;
 
-        this.closeKey = options.closeKey ?? 'E';
+        this.closeKey = options.closeKey ?? 'Z';
         this.uiCamera = options.uiCamera ?? null;
     }
 
