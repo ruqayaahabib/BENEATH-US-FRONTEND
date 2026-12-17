@@ -47,6 +47,11 @@ export default class Hallway01Scene extends Phaser.Scene {
     create() {
         this.mapScale = 0.8;
 
+        // Reset transition state
+        this.isTransitioning = false;
+        this.exitZone = null;
+        this.hallwayDialogue = null;
+
         // Load Tiled map data
         const tiledMap = this.make.tilemap({
             key: 'hallway01Map'
@@ -107,16 +112,30 @@ export default class Hallway01Scene extends Phaser.Scene {
 
         // Load collisions from Tiled
         this.createHallwayCollisions(tiledMap);
-        // Load dialogue trigger zones from Tiled
+
+        // Load interaction objects from Tiled
         const interactionLayer =
             tiledMap.getObjectLayer('Interactions');
 
         if (interactionLayer) {
+            // Initialize automatic dialogue
             this.hallwayDialogue = new HallwayDialogueSystem(
                 this,
                 interactionLayer,
                 this.mapScale
             );
+
+            // Find the exit door
+            const exitObject = interactionLayer.objects.find(
+                object => object.name === 'ExitDoor'
+            );
+
+            if (exitObject) {
+                this.createExitZone(exitObject);
+            } else {
+                console.warn('Hallway 01 ExitDoor not found');
+            }
+
         } else {
             console.warn('Hallway Interactions layer not found');
         }
@@ -166,7 +185,7 @@ export default class Hallway01Scene extends Phaser.Scene {
     }
 
     update() {
-        if (this.isEntering) {
+        if (this.isEntering || this.isTransitioning) {
             return;
         }
 
@@ -196,6 +215,108 @@ export default class Hallway01Scene extends Phaser.Scene {
                 this.player2
             );
         }
+
+        // Check whether both players reached the exit
+        this.checkExitTransition();
+    }
+
+    // Create an invisible exit trigger
+    createExitZone(exitObject) {
+        const x =
+            (exitObject.x + exitObject.width / 2)
+            * this.mapScale;
+
+        const y =
+            (exitObject.y + exitObject.height / 2)
+            * this.mapScale;
+
+        const width =
+            exitObject.width * this.mapScale + 20;
+
+        const height =
+            exitObject.height * this.mapScale + 20;
+
+        this.exitZone = this.add.zone(
+            x,
+            y,
+            width,
+            height
+        );
+
+        // Give the zone a static physics body
+        this.physics.add.existing(
+            this.exitZone,
+            true
+        );
+
+        console.log('Hallway 01 exit zone created');
+    }
+
+    // Check whether both players are at the exit
+    checkExitTransition() {
+        if (
+            this.isTransitioning ||
+            !this.exitZone
+        ) {
+            return;
+        }
+
+        // Wait until all conversations finish
+        if (
+            this.hallwayDialogue?.isActive ||
+            this.hallwayDialogue?.queue?.length > 0
+        ) {
+            return;
+        }
+
+        const player1AtExit = this.physics.overlap(
+            this.player1,
+            this.exitZone
+        );
+
+        const player2AtExit = this.physics.overlap(
+            this.player2,
+            this.exitZone
+        );
+
+        // Both players must reach the exit
+        if (player1AtExit && player2AtExit) {
+            this.transitionToLaboratory();
+        }
+    }
+
+    // Transition to Room 2
+    transitionToLaboratory() {
+        if (this.isTransitioning) {
+            return;
+        }
+
+        this.isTransitioning = true;
+
+        // Stop both players
+        this.player1.setVelocity(0);
+        this.player2.setVelocity(0);
+
+        this.player1.anims.stop();
+        this.player2.anims.stop();
+
+        console.log('Transitioning to Laboratory');
+
+        // Start LaboratoryScene after fade completes
+        this.cameras.main.once(
+            'camerafadeoutcomplete',
+            () => {
+                this.scene.start('LaboratoryScene');
+            }
+        );
+
+        // Fade to black
+        this.cameras.main.fadeOut(
+            1000,
+            0,
+            0,
+            0
+        );
     }
 
     // Create collisions from Tiled object layer
