@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import DialogueSystem from '../systems/DialogueSystem';
 import MazeKeySystem from '../systems/MazeKeySystem';
+import MazePanelSystem from '../systems/MazePanelSystem';
 
 export default class MazeScene extends Phaser.Scene {
     constructor() {
@@ -144,6 +145,20 @@ export default class MazeScene extends Phaser.Scene {
         );
         this.keySystem = new MazeKeySystem(this, keySpots);
 
+        // ---- Control panel (only one key is real) ----
+        this.panelSystem = new MazePanelSystem(this, this.panelObject, this.keySystem);
+
+        // When the real key is used, only that player may enter the elevator
+        this.events.on('panelUnlocked', (survivorName) => {
+            this.blockOtherPlayer(survivorName);
+        });
+
+        // Area in front of the elevator doors (used for the "ACCESS DENIED" message)
+        const e = this.elevatorObject;
+        this.elevatorFrontZone = this.add.zone(e.x + 48, e.y + 92, 90, 30);
+        this.physics.add.existing(this.elevatorFrontZone, true);
+        this.uiCamera.ignore(this.elevatorFrontZone);
+
         this.map = map;
         this.spawn = spawn;
     }
@@ -168,6 +183,7 @@ export default class MazeScene extends Phaser.Scene {
 
         // ---- Elevator (floor under it is in the maze picture) ----
         const e = one('Elevator');
+        this.elevatorObject = e;
         // Back layer: behind any player standing inside
         this.elevatorBack = this.add.image(e.x, e.y, 'mazeElevatorBack')
             .setOrigin(0, 0)
@@ -202,6 +218,7 @@ export default class MazeScene extends Phaser.Scene {
         // ---- Control panel in the middle ----
         const c = one('Interactions');
         this.centralPuzzle = this.add.image(c.x, c.y, 'mazeConsole').setOrigin(0, 0).setDepth(c.y + 30);
+        this.panelObject = c;
         this.addWallBox(c.x, c.y + 10, 56, 26);
 
         // ---- 4 puzzle spots (new puzzle pictures will go here later) ----
@@ -248,6 +265,20 @@ export default class MazeScene extends Phaser.Scene {
         const pictures = { locked: 'mazeDoorLocked', unlocked: 'mazeDoorUnlocked', open: 'mazeDoorOpen' };
         this.doorState = state;
         this.entranceDoor.setTexture(pictures[state]).setDisplaySize(70, 160);
+    }
+
+    // Only the player with the real key can walk into the elevator.
+    // An invisible barrier at the doors blocks the other player.
+    blockOtherPlayer(survivorName) {
+        const e = this.elevatorObject;
+
+        this.otherPlayerName = survivorName === 'player1' ? 'player2' : 'player1';
+        const otherPlayer = survivorName === 'player1' ? this.player2 : this.player1;
+
+        this.rejectBarrier = this.add.zone(e.x + 48, e.y + 77, 68, 6);
+        this.physics.add.existing(this.rejectBarrier, true);
+        this.physics.add.collider(otherPlayer, this.rejectBarrier);
+        this.uiCamera.ignore(this.rejectBarrier);
     }
 
     openElevator() {
@@ -384,6 +415,24 @@ export default class MazeScene extends Phaser.Scene {
                 return { type: 'radio', player: p.sprite, playerName: p.name, text: '[ Z ] Use walkie-talkie' };
             }
 
+            // Control panel
+            if (!this.panelSystem.isUnlocked && this.panelSystem.isNearby(p.sprite)) {
+                if (this.keySystem.getHeldKey(p.name)) {
+                    return { type: 'panel', player: p.sprite, playerName: p.name, text: '[ Z ] Insert key' };
+                }
+
+                return { type: 'info', player: p.sprite, playerName: p.name, text: 'You need a key' };
+            }
+
+            // Elevator: the player without the real key is refused
+            if (
+                this.panelSystem.isUnlocked &&
+                p.name === this.otherPlayerName &&
+                this.physics.overlap(p.sprite, this.elevatorFrontZone)
+            ) {
+                return { type: 'info', player: p.sprite, playerName: p.name, text: 'ACCESS DENIED: NOT AUTHORIZED' };
+            }
+
             // Key on the floor
             const key = this.keySystem.getNearbyKey(p.sprite);
 
@@ -458,6 +507,11 @@ export default class MazeScene extends Phaser.Scene {
                     'Bring both keys to the elevator in the centre.',
                     'Stay together. The dark is not safe.'
                 ], 'WALKIE-TALKIE');
+            }
+
+            // Control panel: insert key
+            if (nearby.type === 'panel') {
+                this.panelSystem.insertKey(nearby.playerName);
             }
 
             // Key on the floor

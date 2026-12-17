@@ -120,7 +120,7 @@ export default class MazeKeySystem {
 
     // Is this player already carrying a key?
     isHolding(playerName) {
-        return this.keys.some(key => key.holder === playerName);
+        return this.keys.some(key => key.holder === playerName && !key.used);
     }
 
     // Pick up a key
@@ -152,6 +152,19 @@ export default class MazeKeySystem {
         console.log(`${playerName} picked up key ${key.id}`);
 
         return true;
+    }
+
+    // The key this player is carrying (or undefined)
+    getHeldKey(playerName) {
+        return this.keys.find(key =>
+            key.holder === playerName && !key.used
+        );
+    }
+
+    // A key was put into the control panel: remove it from the inventory box
+    useKey(key) {
+        key.used = true;
+        this.inventory[key.holder].setVisible(false);
     }
 
     // How many keys have been picked up
