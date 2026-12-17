@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import HallwayDialogueSystem from '../systems/HallwayDialogueSystem';
 import ShutterSystem from '../systems/ShutterSystem';
+import GasSystem from '../systems/GasSystem';
 
 export default class Hallway02Scene extends Phaser.Scene {
     constructor() {
@@ -8,6 +9,10 @@ export default class Hallway02Scene extends Phaser.Scene {
     }
 
     preload() {
+        this.load.image(
+    'gasParticle',
+    '/assets/effects/gas_particle.png'
+);
         // Containment shutter assets
         this.load.image(
             'shutterFrame',
@@ -90,7 +95,13 @@ export default class Hallway02Scene extends Phaser.Scene {
 
         this.interactionObjects =
             interactionLayer?.objects || [];
-
+        
+// Initialize gas system
+this.gasSystem = new GasSystem(
+    this,
+    this.interactionObjects,
+    this.mapScale
+);
         // Find entrance object
         const entrance = this.interactionObjects.find(
             object => object.name === 'Entrance'
@@ -391,10 +402,16 @@ export default class Hallway02Scene extends Phaser.Scene {
         // Prevent repeated activation
         this.gasSequenceStarted = true;
 
-        // Close containment shutter
-        this.shutterSystem.close(players);
+this.shutterSystem.close(players);
 
-        console.log('Gas sequence initiated');
+// Release gas after the shutter closes
+this.time.delayedCall(1300, () => {
+    this.gasSystem.start();
+});
+
+console.log('Gas sequence initiated');
+
+        
     }
 
     // Create collisions from Tiled
