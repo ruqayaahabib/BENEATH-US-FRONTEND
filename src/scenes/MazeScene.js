@@ -14,7 +14,10 @@ export default class MazeScene extends Phaser.Scene {
         this.load.image('mazeHD', '/assets/tilesets/maze_tiles.png');
 
         // Objects (separate pictures so they can open / close / light up)
-        this.load.spritesheet('mazeElevator', '/assets/puzzles/maze/elevator.png', { frameWidth: 96, frameHeight: 88 });
+        // Elevator in 2 layers: the back (frame + inside) is drawn behind the players,
+        // the doors are drawn in front, so a player inside disappears when the doors shut
+        this.load.image('mazeElevatorBack', '/assets/puzzles/maze/elevator_back.png');
+        this.load.spritesheet('mazeElevatorDoors', '/assets/puzzles/maze/elevator_doors.png', { frameWidth: 96, frameHeight: 88 });
         this.load.spritesheet('mazeRadio', '/assets/puzzles/maze/walkie_talkie.png', { frameWidth: 24, frameHeight: 52 });
         this.load.image('mazeConsole', '/assets/puzzles/maze/console.png');
 
@@ -38,7 +41,7 @@ export default class MazeScene extends Phaser.Scene {
         const map = this.make.tilemap({ key: 'mazeMap' });
 
         // Keep all maze pixel art crisp (no blurry smoothing)
-        ['mazeHD', 'mazeElevator', 'mazeConsole'].forEach((key) => {
+        ['mazeHD', 'mazeElevatorBack', 'mazeElevatorDoors', 'mazeConsole'].forEach((key) => {
             this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
         });
 
@@ -149,18 +152,27 @@ export default class MazeScene extends Phaser.Scene {
         const one = (layer) => map.getObjectLayer(layer).objects[0];
 
         // Animations for opening (closing = same frames backwards)
-        this.anims.create({ key: 'elevator-open', frames: this.anims.generateFrameNumbers('mazeElevator', { start: 0, end: 4 }), frameRate: 8 });
-        this.anims.create({ key: 'elevator-close', frames: this.anims.generateFrameNumbers('mazeElevator', { start: 4, end: 0 }), frameRate: 8 });
+        if (!this.anims.exists('elevator-open')) {
+            this.anims.create({ key: 'elevator-open', frames: this.anims.generateFrameNumbers('mazeElevatorDoors', { start: 0, end: 4 }), frameRate: 8 });
+            this.anims.create({ key: 'elevator-close', frames: this.anims.generateFrameNumbers('mazeElevatorDoors', { start: 4, end: 0 }), frameRate: 8 });
+        }
         this.anims.create({ key: 'radio-blink', frames: this.anims.generateFrameNumbers('mazeRadio', { start: 0, end: 1 }), frameRate: 2, repeat: -1 });
 
         // ---- Elevator (floor under it is in the maze picture) ----
         const e = one('Elevator');
-        this.elevator = this.add.sprite(e.x, e.y, 'mazeElevator', 0).setOrigin(0, 0);
-        this.elevator.setDepth(e.y + 56);               // players inside the elevator show in front
+        // Back layer: behind any player standing inside
+        this.elevatorBack = this.add.image(e.x, e.y, 'mazeElevatorBack')
+            .setOrigin(0, 0)
+            .setDepth(e.y + 56);
+        // Doors layer: in front of a player inside, so the closed doors hide them
+        this.elevator = this.add.sprite(e.x, e.y, 'mazeElevatorDoors', 0)
+            .setOrigin(0, 0)
+            .setDepth(e.y + 80.5);
         this.addWallBox(e.x, e.y, 14, 80);              // left side of the frame
         this.addWallBox(e.x + 82, e.y, 14, 80);         // right side of the frame
         this.addWallBox(e.x + 14, e.y, 68, 56);         // back wall
-        this.elevatorDoor = this.addWallBox(e.x + 14, e.y + 56, 68, 24);   // doors (solid while closed)
+        // Doors: a thin solid line at the front, so a player inside fits behind it
+        this.elevatorDoor = this.addWallBox(e.x + 14, e.y + 74, 68, 6);
         this.elevatorOpen = false;
 
         // ---- Entrance door (same door as room 1) ----
