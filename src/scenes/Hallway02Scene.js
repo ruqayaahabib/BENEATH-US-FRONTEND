@@ -404,16 +404,41 @@ this.gasSystem = new GasSystem(
 
 this.shutterSystem.close(players);
 
-// Release gas after the shutter closes
 this.time.delayedCall(1300, () => {
     this.gasSystem.start();
+
+    this.time.delayedCall(5000, () => {
+        this.startBlackout();
+    });
 });
 
 console.log('Gas sequence initiated');
 
         
     }
+startBlackout() {
+    this.isEntering = true;
 
+    // Stop both players
+    this.player1.setVelocity(0);
+    this.player2.setVelocity(0);
+
+    this.player1.anims.stop();
+    this.player2.anims.stop();
+
+    // Fade to black
+    this.cameras.main.fadeOut(2000, 0, 0, 0);
+
+    // Stop gas once the screen is black
+    this.cameras.main.once(
+        'camerafadeoutcomplete',
+        () => {
+            this.gasSystem.stop();
+
+            console.log('Both players unconscious');
+        }
+    );
+}
     // Create collisions from Tiled
     createHallwayCollisions(tiledMap) {
         const collisionLayer =
