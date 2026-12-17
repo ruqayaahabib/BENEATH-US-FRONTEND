@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import HallwayDialogueSystem from '../systems/HallwayDialogueSystem';
+import ShutterSystem from '../systems/ShutterSystem';
 
 export default class Hallway02Scene extends Phaser.Scene {
     constructor() {
@@ -7,6 +8,17 @@ export default class Hallway02Scene extends Phaser.Scene {
     }
 
     preload() {
+        // Containment shutter assets
+        this.load.image(
+            'shutterFrame',
+            '/assets/doors/shutter_frame.png'
+        );
+
+        this.load.image(
+            'containmentShutter',
+            '/assets/doors/containment_shutter.png'
+        );
+
         // Hallway background
         this.load.image(
             'hallway02',
@@ -47,6 +59,12 @@ export default class Hallway02Scene extends Phaser.Scene {
     create() {
         this.mapScale = 0.8;
         this.playerSpeed = 100;
+
+        // Reset cinematic state
+        this.gasSequenceStarted = false;
+        this.gasTriggerZone = null;
+        this.shutterSystem = null;
+        this.hallwayDialogue = null;
 
         // Load Tiled map
         const tiledMap = this.make.tilemap({
@@ -134,71 +152,117 @@ export default class Hallway02Scene extends Phaser.Scene {
 
         // Load collisions
         this.createHallwayCollisions(tiledMap);
+
+        // Find shutter position from Tiled
+        const shutterObject = this.interactionObjects.find(
+            object => object.name === 'Shutter'
+        );
+
+        if (shutterObject) {
+            this.shutterSystem = new ShutterSystem(
+                this,
+                shutterObject,
+                this.mapScale
+            );
+        } else {
+            console.warn('Shutter object not found');
+        }
+
+        // Find gas trigger from Tiled
+        const gasTriggerObject = this.interactionObjects.find(
+            object => object.name === 'GasTrigger'
+        );
+
+        if (gasTriggerObject) {
+            this.gasTriggerZone = this.add.zone(
+                (gasTriggerObject.x + gasTriggerObject.width / 2)
+                    * this.mapScale,
+
+                (gasTriggerObject.y + gasTriggerObject.height / 2)
+                    * this.mapScale,
+
+                gasTriggerObject.width * this.mapScale,
+
+                gasTriggerObject.height * this.mapScale
+            );
+
+            this.physics.add.existing(
+                this.gasTriggerZone,
+                true
+            );
+
+            console.log('GasTrigger zone created');
+        } else {
+            console.warn('GasTrigger object not found');
+        }
+
         // Hallway 02 conversations
-const conversations = {
-    Dialogue1: [
-        {
-            speaker: 'Player 1',
-            text: 'What the hell were they doing in that laboratory?'
-        },
-        {
-            speaker: 'Player 2',
-            text: 'Those weren’t ordinary experiments.'
-        },
-        {
-            speaker: 'Player 1',
-            text: 'Do you think whoever brought us here was involved?'
-        },
-        {
-            speaker: 'Player 2',
-            text: 'I don’t know. But I don’t want to end up like those subjects.'
-        }
-    ],
+        const conversations = {
+            Dialogue1: [
+                {
+                    speaker: 'Player 1',
+                    text: 'What the hell were they doing in that laboratory?'
+                },
+                {
+                    speaker: 'Player 2',
+                    text: 'Those weren’t ordinary experiments.'
+                },
+                {
+                    speaker: 'Player 1',
+                    text: 'Do you think whoever brought us here was involved?'
+                },
+                {
+                    speaker: 'Player 2',
+                    text: 'I don’t know. But I don’t want to end up like those subjects.'
+                }
+            ],
 
-    Dialogue2: [
-        {
-            speaker: 'Player 2',
-            text: 'That record we found... Subject 017.'
-        },
-        {
-            speaker: 'Player 1',
-            text: 'They said the transformation was complete.'
-        },
-        {
-            speaker: 'Player 2',
-            text: 'What kind of transformation were they talking about?'
-        },
-        {
-            speaker: 'Player 1',
-            text: 'I have a feeling we’re going to find out.'
-        }
-    ],
+            Dialogue2: [
+                {
+                    speaker: 'Player 2',
+                    text: 'That record we found... Subject 017.'
+                },
+                {
+                    speaker: 'Player 1',
+                    text: 'They said the transformation was complete.'
+                },
+                {
+                    speaker: 'Player 2',
+                    text: 'What kind of transformation were they talking about?'
+                },
+                {
+                    speaker: 'Player 1',
+                    text: 'I have a feeling we’re going to find out.'
+                }
+            ],
 
-    Dialogue3: [
-        {
-            speaker: 'Player 2',
-            text: 'Wait. Do you hear that?'
-        },
-        {
-            speaker: 'Player 1',
-            text: 'Something’s coming from the vents.'
-        },
-        {
-            speaker: 'Player 2',
-            text: 'I don’t like this. We should hurry.'
-        }
-    ]
-};
+            Dialogue3: [
+                {
+                    speaker: 'Player 2',
+                    text: 'Wait. Do you hear that?'
+                },
+                {
+                    speaker: 'Player 1',
+                    text: 'Something’s coming from the vents.'
+                },
+                {
+                    speaker: 'Player 2',
+                    text: 'I don’t like this. We should hurry.'
+                }
+            ]
+        };
 
-// Initialize automatic dialogue system
-if (interactionLayer) {
-    this.hallwayDialogue = new HallwayDialogueSystem(
-        this,
-        interactionLayer,
-        this.mapScale,
-        conversations
-    );
-}
+        // Initialize automatic dialogue system
+        if (interactionLayer) {
+            this.hallwayDialogue = new HallwayDialogueSystem(
+                this,
+                interactionLayer,
+                this.mapScale,
+                conversations
+            );
+        } else {
+            console.warn('Interactions layer not found');
+        }
 
         // Camera boundaries
         this.cameras.main.setBounds(
@@ -236,6 +300,7 @@ if (interactionLayer) {
             }
         );
 
+        // Fade into hallway
         this.cameras.main.fadeIn(
             1000,
             0,
@@ -268,13 +333,68 @@ if (interactionLayer) {
             this.mapWidth / 2,
             this.player1.y
         );
+
         // Check automatic dialogue triggers
-if (this.hallwayDialogue) {
-    this.hallwayDialogue.update(
-        this.player1,
-        this.player2
-    );
-}
+        if (this.hallwayDialogue) {
+            this.hallwayDialogue.update(
+                this.player1,
+                this.player2
+            );
+        }
+
+        // Check cinematic trigger
+        this.checkGasTrigger();
+    }
+
+    // Check whether both players have reached the gas area
+    checkGasTrigger() {
+        if (
+            this.gasSequenceStarted ||
+            !this.gasTriggerZone ||
+            !this.shutterSystem
+        ) {
+            return;
+        }
+
+        // Wait until hallway conversations finish
+        if (
+            this.hallwayDialogue?.isActive ||
+            this.hallwayDialogue?.queue.length > 0
+        ) {
+            return;
+        }
+
+        const players = [
+            this.player1,
+            this.player2
+        ];
+
+        // Calculate the bottom edge of the shutter
+        const shutterBottom =
+            this.shutterSystem.y +
+            this.shutterSystem.height / 2;
+
+        // Both players must be inside the trigger zone
+        // and completely past the shutter
+        const bothInside = players.every(player =>
+            this.physics.overlap(
+                player,
+                this.gasTriggerZone
+            ) &&
+            player.body.top >= shutterBottom
+        );
+
+        if (!bothInside) {
+            return;
+        }
+
+        // Prevent repeated activation
+        this.gasSequenceStarted = true;
+
+        // Close containment shutter
+        this.shutterSystem.close(players);
+
+        console.log('Gas sequence initiated');
     }
 
     // Create collisions from Tiled
@@ -311,12 +431,13 @@ if (this.hallwayDialogue) {
             // Create static physics body
             this.physics.add.existing(wall, true);
 
-            // Player collisions
+            // Player 1 collision
             this.physics.add.collider(
                 this.player1,
                 wall
             );
 
+            // Player 2 collision
             this.physics.add.collider(
                 this.player2,
                 wall
