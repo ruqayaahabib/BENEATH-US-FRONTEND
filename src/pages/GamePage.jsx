@@ -8,6 +8,7 @@ import BloodRoomAScene from '../scenes/BloodRoomAScene';
 import BloodRoomBScene from '../scenes/BloodRoomBScene';
 import MazeScene from '../scenes/MazeScene';
 import GameOverScene from '../scenes/GameOverScene';
+import Hallway02Scene from '../scenes/Hallway02Scene';
 
 export default function GamePage() {
     const gameContainer = useRef(null);
@@ -39,6 +40,7 @@ export default function GamePage() {
                 GameScene,
                 Hallway01Scene,
                 LaboratoryScene,
+                Hallway02Scene,
                 BloodRoomAScene,
                 BloodRoomBScene,
                 MazeScene,
