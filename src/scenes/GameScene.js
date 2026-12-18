@@ -556,13 +556,10 @@ this.multiplayerSystem = new MultiplayerSystem(this);
 }
 
     // Stop both players
-    stopPlayers() {
-        this.player1.setVelocity(0);
-        this.player2.setVelocity(0);
-
-        this.player1.anims.stop();
-        this.player2.anims.stop();
-    }
+stopPlayers() {
+    this.localPlayer.setVelocity(0);
+    this.localPlayer.anims.stop();
+}
 
     // Transition from Room 01 to Hallway 01
     transitionToHallway() {
