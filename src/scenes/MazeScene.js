@@ -147,10 +147,11 @@ export default class MazeScene extends Phaser.Scene {
         this.dialogue = new DialogueSystem(this);
         this.cameras.main.ignore(this.dialogue.elements);
 
-        // ---- Keys (2 keys hidden at 2 of the saved puzzle spots) ----
-        const keySpots = this.puzzleStations.filter(spot =>
-            ['Puzzle1', 'Puzzle3'].includes(spot.name)
-        );
+        // ---- Keys (2 keys hidden in hard-to-reach dead ends, deep in the maze) ----
+        const keySpots = [
+            { x: 664, y: 472, width: 0, height: 0 },     // top-left: dead end behind a wall
+            { x: 968, y: 1544, width: 0, height: 0 }     // bottom: pocket near where the creature lives
+        ];
         this.keySystem = new MazeKeySystem(this, keySpots);
 
         // ---- Control panel (only one key is real) ----
@@ -158,10 +159,10 @@ export default class MazeScene extends Phaser.Scene {
 
         // ---- Creature (starts deep in the maze, at the bottom spot) ----
         const creatureSpot = this.puzzleStations.find(spot => spot.name === 'Puzzle4');
-        this.creatureSystem = new MazeCreatureSystem(this, {
+        this.creatureSystem = new MazeCreatureSystem(this, [{
             x: creatureSpot.x + creatureSpot.width / 2,
             y: creatureSpot.y + creatureSpot.height
-        });
+        }]);
 
         // When the real key is used, only that player may enter the elevator
         this.events.on('panelUnlocked', (survivorName) => {
