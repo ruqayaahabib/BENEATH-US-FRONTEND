@@ -1,5 +1,9 @@
 import Phaser from 'phaser';
 import DialogueSystem from '../systems/DialogueSystem';
+import MazeKeySystem from '../systems/MazeKeySystem';
+import MazePanelSystem from '../systems/MazePanelSystem';
+import MazeCreatureSystem from '../systems/MazeCreatureSystem';
+import MazeEndingSystem from '../systems/MazeEndingSystem';
 
 export default class MazeScene extends Phaser.Scene {
     constructor() {
@@ -14,9 +18,14 @@ export default class MazeScene extends Phaser.Scene {
         this.load.image('mazeHD', '/assets/tilesets/maze_tiles.png');
 
         // Objects (separate pictures so they can open / close / light up)
-        this.load.spritesheet('mazeElevator', '/assets/puzzles/maze/elevator.png', { frameWidth: 96, frameHeight: 88 });
+        // Elevator in 2 layers: the back (frame + inside) is drawn behind the players,
+        // the doors are drawn in front, so a player inside disappears when the doors shut
+        this.load.image('mazeElevatorBack', '/assets/puzzles/maze/elevator_back.png');
+        this.load.spritesheet('mazeElevatorDoors', '/assets/puzzles/maze/elevator_doors.png', { frameWidth: 96, frameHeight: 88 });
         this.load.spritesheet('mazeRadio', '/assets/puzzles/maze/walkie_talkie.png', { frameWidth: 24, frameHeight: 52 });
         this.load.image('mazeConsole', '/assets/puzzles/maze/console.png');
+        this.load.image('mazeKey', '/assets/puzzles/maze/maze_key.png');
+        this.load.spritesheet('mazeCreature', '/assets/puzzles/maze/maze_creature_walk.png', { frameWidth: 46, frameHeight: 62 });
 
         // Entrance door = the SAME door pictures as room 1 (no copies)
         this.load.image('mazeDoorLockedSrc', '/assets/puzzles/room01/doors/door_locked.png');
@@ -36,9 +45,16 @@ export default class MazeScene extends Phaser.Scene {
 
     create() {
         const map = this.make.tilemap({ key: 'mazeMap' });
+        this.map = map;
+
+        // Reset the creature / blackout state (in case the scene restarts)
+        this.isCaught = false;
+        this.lightsOut = false;
+        this.lightsFlicker = false;
+        this.totalDarkness = false;
 
         // Keep all maze pixel art crisp (no blurry smoothing)
-        ['mazeHD', 'mazeElevator', 'mazeConsole'].forEach((key) => {
+        ['mazeHD', 'mazeElevatorBack', 'mazeElevatorDoors', 'mazeConsole', 'mazeKey', 'mazeCreature'].forEach((key) => {
             this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
         });
 
@@ -82,13 +98,6 @@ export default class MazeScene extends Phaser.Scene {
         this.cursors = this.input.keyboard.createCursorKeys();
         this.wasd = this.input.keyboard.addKeys({ up: 'W', down: 'S', left: 'A', right: 'D' });
 
-        // TEST KEYS (remove later): E = open/close elevator, G = change entrance door (locked -> unlocked -> open)
-        this.input.keyboard.on('keydown-G', () => {
-            const next = { locked: 'unlocked', unlocked: 'open', open: 'locked' };
-            this.setDoorState(next[this.doorState]);
-        });
-        this.input.keyboard.on('keydown-E', () => (this.elevatorOpen ? this.closeElevator() : this.openElevator()));
-
         // ---- Keep players and camera inside the map ----
         this.physics.world.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
         this.player1.setCollideWorldBounds(true);
@@ -131,10 +140,80 @@ export default class MazeScene extends Phaser.Scene {
 
         // The team's dialogue box (typewriter text, [ Z ] CONTINUE)
         this.dialogue = new DialogueSystem(this);
+
+        // Dialogues waiting to be shown one after another (e.g. players talking after the voice)
+        this.dialogueQueue = [];
+        this.dialogueWaiting = false;     // true while waiting for a dialogue's delay
+        this.playersHaveTalked = false;
         this.cameras.main.ignore(this.dialogue.elements);
 
-        this.map = map;
+        // ---- Keys (2 keys hidden in hard-to-reach dead ends, deep in the maze) ----
+        const keySpots = [
+            { x: 664, y: 472, width: 0, height: 0 },     // top-left: dead end behind a wall
+            { x: 968, y: 1544, width: 0, height: 0 }     // bottom: pocket near where the creature lives
+        ];
+        this.keySystem = new MazeKeySystem(this, keySpots);
+
+        // ---- Control panel (only one key is real) ----
+        this.panelSystem = new MazePanelSystem(this, this.panelObject, this.keySystem);
+
+        // ---- Creature (starts deep in the maze, at the bottom spot) ----
+        const creatureSpot = this.puzzleStations.find(spot => spot.name === 'Puzzle4');
+        this.creatureSystem = new MazeCreatureSystem(this, [{
+            x: creatureSpot.x + creatureSpot.width / 2,
+            y: creatureSpot.y + creatureSpot.height
+        }]);
+
+        // ---- Ending (the real-key player escapes in the elevator) ----
+        this.endingSystem = new MazeEndingSystem(this);
+
+        // When the real key is used, only that player may enter the elevator
+        // (removed again when the maze closes, so a restart doesn't add it twice)
+        this.events.once('shutdown', () => {
+            this.events.off('panelUnlocked');
+        });
+
+        this.events.on('panelUnlocked', (survivorName) => {
+            this.blockOtherPlayer(survivorName);
+
+            // The voice reveals the twist
+            this.queueDialogue([
+                {
+                    speaker: 'UNKNOWN',
+                    delay: 1200,
+                    messages: [
+                        'Congratulations. The door opens for one.',
+                        'The other one stays with us.'
+                    ]
+                }
+            ]);
+        });
+
+        // Area in front of the elevator doors (used for the "ACCESS DENIED" message)
+        const e = this.elevatorObject;
+        this.elevatorFrontZone = this.add.zone(e.x + 48, e.y + 92, 90, 30);
+        this.physics.add.existing(this.elevatorFrontZone, true);
+        this.uiCamera.ignore(this.elevatorFrontZone);
+
         this.spawn = spawn;
+
+        // Can't move until the fade-in is finished (same as the other rooms)
+        this.isEntering = true;
+
+        this.cameras.main.once(
+            'camerafadeincomplete',
+            () => {
+                this.isEntering = false;
+            }
+        );
+
+        // Fade into the maze
+        this.cameras.main.fadeIn(
+            1000,
+            0,
+            0,
+            0
+        );
     }
 
     // An invisible solid box (x, y = top-left corner, like in Tiled)
@@ -149,18 +228,30 @@ export default class MazeScene extends Phaser.Scene {
         const one = (layer) => map.getObjectLayer(layer).objects[0];
 
         // Animations for opening (closing = same frames backwards)
-        this.anims.create({ key: 'elevator-open', frames: this.anims.generateFrameNumbers('mazeElevator', { start: 0, end: 4 }), frameRate: 8 });
-        this.anims.create({ key: 'elevator-close', frames: this.anims.generateFrameNumbers('mazeElevator', { start: 4, end: 0 }), frameRate: 8 });
-        this.anims.create({ key: 'radio-blink', frames: this.anims.generateFrameNumbers('mazeRadio', { start: 0, end: 1 }), frameRate: 2, repeat: -1 });
+        if (!this.anims.exists('elevator-open')) {
+            this.anims.create({ key: 'elevator-open', frames: this.anims.generateFrameNumbers('mazeElevatorDoors', { start: 0, end: 4 }), frameRate: 8 });
+            this.anims.create({ key: 'elevator-close', frames: this.anims.generateFrameNumbers('mazeElevatorDoors', { start: 4, end: 0 }), frameRate: 8 });
+        }
+        if (!this.anims.exists('radio-blink')) {
+            this.anims.create({ key: 'radio-blink', frames: this.anims.generateFrameNumbers('mazeRadio', { start: 0, end: 1 }), frameRate: 2, repeat: -1 });
+        }
 
         // ---- Elevator (floor under it is in the maze picture) ----
         const e = one('Elevator');
-        this.elevator = this.add.sprite(e.x, e.y, 'mazeElevator', 0).setOrigin(0, 0);
-        this.elevator.setDepth(e.y + 56);               // players inside the elevator show in front
+        this.elevatorObject = e;
+        // Back layer: behind any player standing inside
+        this.elevatorBack = this.add.image(e.x, e.y, 'mazeElevatorBack')
+            .setOrigin(0, 0)
+            .setDepth(e.y + 56);
+        // Doors layer: in front of a player inside, so the closed doors hide them
+        this.elevator = this.add.sprite(e.x, e.y, 'mazeElevatorDoors', 0)
+            .setOrigin(0, 0)
+            .setDepth(e.y + 80.5);
         this.addWallBox(e.x, e.y, 14, 80);              // left side of the frame
         this.addWallBox(e.x + 82, e.y, 14, 80);         // right side of the frame
         this.addWallBox(e.x + 14, e.y, 68, 56);         // back wall
-        this.elevatorDoor = this.addWallBox(e.x + 14, e.y + 56, 68, 24);   // doors (solid while closed)
+        // Doors: a thin solid line at the front, so a player inside fits behind it
+        this.elevatorDoor = this.addWallBox(e.x + 14, e.y + 74, 68, 6);
         this.elevatorOpen = false;
 
         // ---- Entrance door (same door as room 1) ----
@@ -182,6 +273,7 @@ export default class MazeScene extends Phaser.Scene {
         // ---- Control panel in the middle ----
         const c = one('Interactions');
         this.centralPuzzle = this.add.image(c.x, c.y, 'mazeConsole').setOrigin(0, 0).setDepth(c.y + 30);
+        this.panelObject = c;
         this.addWallBox(c.x, c.y + 10, 56, 26);
 
         // ---- 4 puzzle spots (new puzzle pictures will go here later) ----
@@ -194,7 +286,7 @@ export default class MazeScene extends Phaser.Scene {
         const radioY = r.y - 17;
         this.radio = this.add.sprite(radioX, radioY, 'mazeRadio', 0)
             .setOrigin(0.5, 0.5)
-            .setDisplaySize(9, 20)                      // small
+            .setDisplaySize(7, 15)                      // small
             .setRotation(0.2)                           // slight tilt to follow the curve of the wall
             .setDepth(3);
         this.radio.play('radio-blink');
@@ -228,6 +320,20 @@ export default class MazeScene extends Phaser.Scene {
         const pictures = { locked: 'mazeDoorLocked', unlocked: 'mazeDoorUnlocked', open: 'mazeDoorOpen' };
         this.doorState = state;
         this.entranceDoor.setTexture(pictures[state]).setDisplaySize(70, 160);
+    }
+
+    // Only the player with the real key can walk into the elevator.
+    // An invisible barrier at the doors blocks the other player.
+    blockOtherPlayer(survivorName) {
+        const e = this.elevatorObject;
+
+        this.otherPlayerName = survivorName === 'player1' ? 'player2' : 'player1';
+        const otherPlayer = survivorName === 'player1' ? this.player2 : this.player1;
+
+        this.rejectBarrier = this.add.zone(e.x + 48, e.y + 77, 68, 6);
+        this.physics.add.existing(this.rejectBarrier, true);
+        this.physics.add.collider(otherPlayer, this.rejectBarrier);
+        this.uiCamera.ignore(this.rejectBarrier);
     }
 
     openElevator() {
@@ -280,8 +386,29 @@ export default class MazeScene extends Phaser.Scene {
         // 1. Fill the whole screen with darkness
         ctx.globalCompositeOperation = 'source-over';
         ctx.clearRect(0, 0, w, h);
-        ctx.fillStyle = `rgba(0, 0, 0, ${this.darkAmount})`;
+
+        // Ending: completely black, no light at all
+        if (this.totalDarkness) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 1)';
+            ctx.fillRect(0, 0, w, h);
+            this.darkTexture.refresh();
+            return;
+        }
+
+        // Blackout: pitch black, only a tiny light at the players' feet
+        ctx.fillStyle = this.lightsOut ? 'rgba(0, 0, 0, 1)' : `rgba(0, 0, 0, ${this.darkAmount})`;
         ctx.fillRect(0, 0, w, h);
+
+        // Light size: normal / smaller while flickering / tiny in a blackout
+        let radius = this.lightRadius;
+
+        if (this.lightsFlicker) {
+            radius = this.lightRadius * 0.4;
+        }
+
+        if (this.lightsOut) {
+            radius = this.lightRadius * 0.28;
+        }
 
         // 2. Cut a soft round hole around each player
         ctx.globalCompositeOperation = 'destination-out';
@@ -290,14 +417,14 @@ export default class MazeScene extends Phaser.Scene {
             const x = (player.x - cam.worldView.x) * cam.zoom;
             const y = (player.y - cam.worldView.y) * cam.zoom;
 
-            const glow = ctx.createRadialGradient(x, y, 0, x, y, this.lightRadius);
+            const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
             glow.addColorStop(0, 'rgba(0, 0, 0, 1)');
             glow.addColorStop(0.5, 'rgba(0, 0, 0, 0.8)');
             glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
 
             ctx.fillStyle = glow;
             ctx.beginPath();
-            ctx.arc(x, y, this.lightRadius, 0, Math.PI * 2);
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
             ctx.fill();
         });
 
@@ -351,7 +478,129 @@ export default class MazeScene extends Phaser.Scene {
         }
     }
 
+    // Find what a player is standing next to (Player 1 is checked first)
+    findNearbyInteraction() {
+        const players = [
+            { sprite: this.player1, name: 'player1' },
+            { sprite: this.player2, name: 'player2' }
+        ];
+
+        for (const p of players) {
+            // Walkie-talkie
+            if (this.physics.overlap(p.sprite, this.radioZone)) {
+                return { type: 'radio', player: p.sprite, playerName: p.name, text: '[ Z ] Use walkie-talkie' };
+            }
+
+            // Control panel
+            if (!this.panelSystem.isUnlocked && this.panelSystem.isNearby(p.sprite)) {
+                if (this.keySystem.getHeldKey(p.name)) {
+                    return { type: 'panel', player: p.sprite, playerName: p.name, text: '[ Z ] Insert key' };
+                }
+
+                return { type: 'info', player: p.sprite, playerName: p.name, text: 'You need a key' };
+            }
+
+            // Elevator: the player with the real key can open it with Z
+            if (
+                this.panelSystem.isUnlocked &&
+                p.name === this.panelSystem.survivor &&
+                !this.elevatorOpen &&
+                this.physics.overlap(p.sprite, this.elevatorFrontZone)
+            ) {
+                return { type: 'elevator', player: p.sprite, playerName: p.name, text: '[ Z ] Open elevator' };
+            }
+
+            // Elevator: the player without the real key is refused
+            if (
+                this.panelSystem.isUnlocked &&
+                p.name === this.otherPlayerName &&
+                this.physics.overlap(p.sprite, this.elevatorFrontZone)
+            ) {
+                return { type: 'info', player: p.sprite, playerName: p.name, text: 'ACCESS DENIED: NOT AUTHORIZED' };
+            }
+
+            // Key on the floor
+            const key = this.keySystem.getNearbyKey(p.sprite);
+
+            if (key) {
+                // Each player gets only one key: the other one is for the other player
+                if (this.keySystem.hasUsedKey(p.name)) {
+                    return { type: 'info', player: p.sprite, playerName: p.name, text: 'You already used your key' };
+                }
+
+                const text = this.keySystem.isHolding(p.name)
+                    ? 'You already carry a key'
+                    : '[ Z ] Pick up key';
+
+                return { type: 'key', key: key, player: p.sprite, playerName: p.name, text: text };
+            }
+        }
+
+        return null;
+    }
+
+    // Add dialogues to the line; they play one after another
+    queueDialogue(dialogues) {
+        this.dialogueQueue.push(...dialogues);
+
+        // Nothing is being said right now: start straight away
+        if (!this.dialogue.isActive && !this.dialogueWaiting) {
+            this.startNextDialogue();
+        }
+    }
+
+    // Start the next dialogue in line (after its delay, if it has one)
+    startNextDialogue() {
+        const nextDialogue = this.dialogueQueue.shift();
+        this.dialogueWaiting = true;
+
+        this.time.delayedCall(nextDialogue.delay || 0, () => {
+            this.dialogueWaiting = false;
+
+            // Something else is being said right now: wait until it's finished
+            if (this.dialogue.isActive) {
+                this.dialogueQueue.unshift({ ...nextDialogue, delay: 0 });
+                return;
+            }
+
+            // Don't talk during the ending or after being caught
+            if (this.isCaught || this.endingSystem.isPlaying) {
+                return;
+            }
+
+            this.stopPlayers();
+            this.interactionText.setVisible(false);
+            this.dialogue.start(nextDialogue.messages, nextDialogue.speaker);
+        });
+    }
+
+    // Stop both players
+    stopPlayers() {
+        this.player1.setVelocity(0);
+        this.player2.setVelocity(0);
+        this.player1.anims.stop();
+        this.player2.anims.stop();
+    }
+
     update() {
+        // Darkness + light around the players (every frame, also while fading in)
+        this.drawDarkness();
+
+        if (this.isEntering) {
+            return;
+        }
+
+        // Caught by the creature: nothing else happens (Game Over is coming)
+        if (this.isCaught) {
+            return;
+        }
+
+        // The ending is playing: it controls everything now
+        if (this.endingSystem.isPlaying) {
+            this.endingSystem.update();
+            return;
+        }
+
         // Lock movement during dialogue (same as room 1)
         if (this.dialogue.isActive) {
             this.player1.setVelocity(0);
@@ -364,9 +613,13 @@ export default class MazeScene extends Phaser.Scene {
             // Z = next message
             if (Phaser.Input.Keyboard.JustDown(this.interact1)) {
                 this.dialogue.next();
+
+                // That dialogue is finished: start the next one in line (if there is one)
+                if (!this.dialogue.isActive && this.dialogueQueue.length > 0 && !this.dialogueWaiting) {
+                    this.startNextDialogue();
+                }
             }
 
-            this.drawDarkness();
             return;
         }
 
@@ -377,32 +630,76 @@ export default class MazeScene extends Phaser.Scene {
         this.player1.setDepth(this.player1.y + 20);
         this.player2.setDepth(this.player2.y + 20);
 
-        // ---- Walkie-talkie ----
-        const nearRadio = this.physics.overlap(this.player1, this.radioZone);
+        // ---- Interactions (either player can use Z, like the laboratory) ----
         const pressedZ = Phaser.Input.Keyboard.JustDown(this.interact1);
+        const nearby = this.findNearbyInteraction();
 
-        this.interactionText.setVisible(nearRadio);
-        this.interactionText.setPosition(this.player1.x, this.player1.y - 30);
+        this.interactionText.setVisible(Boolean(nearby));
 
-        if (nearRadio && pressedZ) {
-            this.player1.setVelocity(0);
-            this.player2.setVelocity(0);
-            this.player1.anims.stop();
-            this.player2.anims.stop();
-            this.interactionText.setVisible(false);
-
-            // One message at a time. Change these to your team's rules later.
-            this.dialogue.start([
-                'You made it this far. Well done.',
-                'Find the 4 puzzle terminals hidden in the maze.',
-                'Solve each one to get an item.',
-                'Bring the items to the control panel in the centre.',
-                'Then the elevator will open.',
-                'Stay together. The dark is not safe.'
-            ], 'WALKIE-TALKIE');
+        if (nearby) {
+            this.interactionText.setText(nearby.text);
+            this.interactionText.setPosition(nearby.player.x, nearby.player.y - 30);
         }
 
-        // Light follows the players
-        this.drawDarkness();
+        if (nearby && pressedZ) {
+            // Walkie-talkie: rules
+            if (nearby.type === 'radio') {
+                this.stopPlayers();
+                this.interactionText.setVisible(false);
+
+                // One message at a time (same dialogue box as room 1)
+                this.dialogue.start([
+                    'You made it this far. Well done.',
+                    'Two keys are hidden deep in this maze. Each of you must find one.',
+                    'Bring them to the panel by the elevator in the centre.',
+                    'Something lives in the dark down here.',
+                    'Every time the lights die, it gets closer. Don\'t let it reach you.'
+                ], 'UNKNOWN');
+
+                // The first time: the players talk after the voice is done
+                if (!this.playersHaveTalked) {
+                    this.playersHaveTalked = true;
+
+                    this.dialogueQueue.push(
+                        {
+                            speaker: 'PLAYER 1',
+                            delay: 4000,         // players walk a bit first, then talk
+                            messages: [
+                                'That voice again... It\'s been watching us the whole time.',
+                                'This place is a maze... We\'ll never find both keys if we stay together.'
+                            ]
+                        },
+                        {
+                            speaker: 'PLAYER 2',
+                            messages: [
+                                'Then we split up. You take one side, I\'ll take the other.',
+                                'And if the lights go out... we keep moving.'
+                            ]
+                        }
+                    );
+                }
+            }
+
+            // Elevator: open it (only the survivor gets this option)
+            if (nearby.type === 'elevator') {
+                this.openElevator();
+            }
+
+            // Control panel: insert key
+            if (nearby.type === 'panel') {
+                this.panelSystem.insertKey(nearby.playerName);
+            }
+
+            // Key on the floor
+            if (nearby.type === 'key') {
+                this.keySystem.pickUp(nearby.key, nearby.playerName);
+            }
+        }
+
+        // Creature: draw order + catching players
+        this.creatureSystem.update();
+
+        // Did the survivor walk into the open elevator? Then the ending starts
+        this.endingSystem.checkForEscape();
     }
 }
