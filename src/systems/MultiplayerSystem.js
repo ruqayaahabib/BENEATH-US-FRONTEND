@@ -1,95 +1,10 @@
 import socket from '../services/socket';
-
 export default class MultiplayerSystem {
-    constructor(scene) {
-        this.scene = scene;
-
-        this.playerRole = scene.playerRole;
-        this.localPlayer = scene.localPlayer;
-        this.remotePlayer = scene.remotePlayer;
-
-        this.sceneKey = scene.sys.settings.key;
-
-        this.direction = 'down';
-        this.lastSentTime = -Infinity;
-        this.sendInterval = 50;
-
-        // Listen for remote player movement
-        this.handleMovement = this.handleMovement.bind(this);
-
-        socket.on('player:moved', this.handleMovement);
-
-        // Clean up when leaving the scene
-        this.scene.events.once('shutdown', () => {
-            this.destroy();
-        });
-    }
-
-    // Send local player movement
-    update(time) {
-        if (!socket.connected) return;
-
-        if (time - this.lastSentTime < this.sendInterval) {
-            return;
-        }
-
-        const velocity = this.localPlayer.body.velocity;
-
-        const isMoving =
-            velocity.x !== 0 ||
-            velocity.y !== 0;
-
-        if (velocity.x < 0) {
-            this.direction = 'left';
-        } else if (velocity.x > 0) {
-            this.direction = 'right';
-        } else if (velocity.y < 0) {
-            this.direction = 'up';
-        } else if (velocity.y > 0) {
-            this.direction = 'down';
-        }
-
-        socket.volatile.emit('player:move', {
-            x: this.localPlayer.x,
-            y: this.localPlayer.y,
-            direction: this.direction,
-            isMoving,
-            scene: this.sceneKey
-        });
-
-        this.lastSentTime = time;
-    }
-
-    // Receive remote player movement
-    handleMovement(data) {
-        if (data.playerRole === this.playerRole) {
-            return;
-        }
-
-        if (data.scene !== this.sceneKey) {
-            return;
-        }
-
-        this.remotePlayer.body.reset(
-            data.x,
-            data.y
-        );
-
-        if (data.isMoving) {
-            this.remotePlayer.anims.play(
-                `${data.playerRole}-walk-${data.direction}`,
-                true
-            );
-        } else {
-            this.remotePlayer.anims.stop();
-        }
-    }
-
-    // Remove socket listener
-    destroy() {
-        socket.off(
-            'player:moved',
-            this.handleMovement
-        );
-    }
+ constructor(scene){this.scene=scene;this.role=scene.playerRole;this.key=scene.sys.settings.key;this.local=scene.localPlayer;this.remote=scene.remotePlayer;this.last=-Infinity;this.direction='down';this.ready=null;this.transitioning=false;
+ this.moved=a=>{if(a.scene!==this.key||a.playerRole===this.role)return;this.remote.body.reset(a.x,a.y);if(a.isMoving)this.remote.anims.play(a.playerRole+'-walk-'+a.direction,true);else this.remote.anims.stop();};
+ this.state=s=>{scene.registry.set('session',s);if(s.scene!==this.key){if(this.transitioning)return;this.transitioning=true;scene.isTransitioning=true;scene.isEntering=true;this.local.setVelocity(0);this.remote.setVelocity(0);this.local.anims.stop();this.remote.anims.stop();scene.cameras.main.once('camerafadeoutcomplete',()=>scene.scene.start(s.scene));scene.cameras.main.fadeOut(1000,0,0,0);} };
+ this.restore=s=>{if(!s)return;this.state(s);if(s.scene!==this.key)return;for(const role of ['player1','player2']){const p=s.positions?.[role];if(p?.scene===this.key)scene[role].body.reset(p.x,p.y);}this.ready=null;};
+ this.reconnect=a=>this.restore(a.session);socket.on('player:moved',this.moved);socket.on('game:state',this.state);socket.on('game:role-assigned',this.reconnect);this.restore(scene.registry.get('session'));scene.events.once('shutdown',()=>{socket.off('player:moved',this.moved);socket.off('game:state',this.state);socket.off('game:role-assigned',this.reconnect);});}
+ update(time){if(!socket.connected||this.transitioning||time-this.last<50)return;const v=this.local.body.velocity;if(v.x<0)this.direction='left';else if(v.x>0)this.direction='right';else if(v.y<0)this.direction='up';else if(v.y>0)this.direction='down';socket.volatile.emit('player:move',{scene:this.key,x:this.local.x,y:this.local.y,direction:this.direction,isMoving:!!(v.x||v.y)});this.last=time;}
+ setReady(ready){if(!socket.connected||this.transitioning||this.ready===ready)return;this.ready=ready;socket.emit('game:ready',{scene:this.key,ready});}
 }

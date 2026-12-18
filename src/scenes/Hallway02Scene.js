@@ -1,3 +1,4 @@
+import MultiplayerSystem from '../systems/MultiplayerSystem';
 import Phaser from 'phaser';
 import HallwayDialogueSystem from '../systems/HallwayDialogueSystem';
 import ShutterSystem from '../systems/ShutterSystem';
@@ -301,6 +302,10 @@ this.gasSystem = new GasSystem(
             right: 'D'
         });
 
+        this.playerRole = this.registry.get('playerRole');
+        this.localPlayer = this[this.playerRole];
+        this.remotePlayer = this[this.playerRole === 'player1' ? 'player2' : 'player1'];
+        this.multiplayerSystem = new MultiplayerSystem(this);
         // Prevent movement during fade-in
         this.isEntering = true;
 
@@ -320,29 +325,27 @@ this.gasSystem = new GasSystem(
         );
     }
 
-    update() {
+    update(time) {
         if (this.isEntering) {
             return;
         }
 
-        // Move Player 1
-        this.movePlayer(
-            this.player1,
-            this.cursors,
-            'player1'
-        );
+        const speed=100;
+        this.localPlayer.setVelocity(0);
+        for (const [direction,x,y] of [['left',-1,0],['right',1,0],['up',0,-1],['down',0,1]]) {
+            if (this.cursors[direction].isDown || this.wasd[direction].isDown) {
+                this.localPlayer.setVelocity(x*speed,y*speed);
+                this.localPlayer.anims.play(this.playerRole+'-walk-'+direction,true);
+                break;
+            }
+        }
+        if (!this.localPlayer.body.velocity.length()) this.localPlayer.anims.stop();
 
-        // Move Player 2
-        this.movePlayer(
-            this.player2,
-            this.wasd,
-            'player2'
-        );
-
+        this.multiplayerSystem.update(time);
         // Follow Player 1 vertically
         this.cameras.main.centerOn(
             this.mapWidth / 2,
-            this.player1.y
+            this.localPlayer.y
         );
 
         // Check automatic dialogue triggers
@@ -435,7 +438,7 @@ startBlackout() {
         () => {
             this.gasSystem.stop();
 
-            console.log('Both players unconscious');
+            this.multiplayerSystem.setReady(true);
         }
     );
 }

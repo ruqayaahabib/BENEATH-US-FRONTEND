@@ -456,18 +456,7 @@ this.multiplayerSystem = new MultiplayerSystem(this);
         this.localPlayer.anims.stop();
     }
 
-    // Automatically transition when both players
-    // reach the unlocked exit
-    if (
-        this.doorSystem.canExit(
-            this.player1,
-            this.player2
-        )
-    ) {
-        this.transitionToHallway();
-
-        return;
-    }
+    this.multiplayerSystem.setReady(!this.doorSystem.isLocked() && this.doorSystem.isNearby(this.localPlayer));
 
     // Detect nearby interaction objects
     const nearTV = this.physics.overlap(

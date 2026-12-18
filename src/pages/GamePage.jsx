@@ -14,10 +14,12 @@ import Hallway02Scene from '../scenes/Hallway02Scene';
 export default function GamePage({ user }) {
     const gameContainer = useRef(null);
     const [playerRole, setPlayerRole] = useState(null);
+    const initialSession = useRef(null);
 
    // Socket Connection
 useEffect(() => {
     function handleRoleAssigned(data) {
+        initialSession.current = data.session;
         setPlayerRole(data.playerRole);
 
         console.log('Assigned role:', data.playerRole);
@@ -58,6 +60,7 @@ useEffect(() => {
                 }
             },
 
+            callbacks: { preBoot: game => { game.registry.set('playerRole', playerRole); game.registry.set('session', initialSession.current); } },
             scene: [
                 GameScene,
                 Hallway01Scene,
@@ -70,6 +73,9 @@ useEffect(() => {
             ]
         };
 
+        const key = initialSession.current?.scene;
+        const index = config.scene.findIndex(Scene => new Scene().sys.settings.key === key);
+        if (index > 0) config.scene.unshift(config.scene.splice(index,1)[0]);
         const game = new Phaser.Game(config);
         game.registry.set('playerRole', playerRole);
 

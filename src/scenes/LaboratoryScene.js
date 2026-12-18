@@ -1,3 +1,4 @@
+import MultiplayerSystem from '../systems/MultiplayerSystem';
 import Phaser from 'phaser';
 import LaboratoryUI from '../systems/LaboratoryUI';
 import DialogueSystem from '../systems/DialogueSystem';
@@ -221,7 +222,10 @@ export default class LaboratoryScene extends Phaser.Scene {
         // CAMERA
         this.cameras.main.setZoom(1)
 
-        this.cameras.main.startFollow(this.player1);
+        this.playerRole = this.registry.get('playerRole');
+        this.localPlayer = this[this.playerRole];
+        this.remotePlayer = this[this.playerRole === 'player1' ? 'player2' : 'player1'];
+        this.cameras.main.startFollow(this.localPlayer);
 
         this.cameras.main.setBounds(
             0,
@@ -309,7 +313,7 @@ export default class LaboratoryScene extends Phaser.Scene {
         })
 
         // Laboratory puzzle system
-        this.puzzleSystem = new LaboratoryPuzzleSystem()
+        this.puzzleSystem = new LaboratoryPuzzleSystem(this)
 
         // Compound analyzer interface
         this.analyzerUI = new LaboratoryAnalyzerUI(
@@ -327,37 +331,15 @@ export default class LaboratoryScene extends Phaser.Scene {
         this.exitWarningUntil = 0
 
         // Move to the next hallway after solving the puzzle
-        this.events.once('terminalSolved', () => {
-            this.isTransitioning = true
-
-            this.player1.setVelocity(0)
-            this.player2.setVelocity(0)
-
-            this.player1.anims.stop()
-            this.player2.anims.stop()
-
-            this.time.delayedCall(1200, () => {
-                this.terminalUI.close()
-
-                this.prompt1.setVisible(false)
-                this.prompt2.setVisible(false)
-
-                this.cameras.main.fadeOut(1000, 0, 0, 0)
-
-                this.time.delayedCall(1000, () => {
-                    this.scene.start('Hallway02Scene')
-                })
-            })
-        })
+        this.multiplayerSystem = new MultiplayerSystem(this);
+        this.events.on('terminalSolved', () => { this.multiplayerSystem.setReady(true); });
 
         // Experiment completion dialogue
         this.events.once('experimentComplete', () => {
 
-            this.player1.setVelocity(0)
-            this.player2.setVelocity(0)
+            this.localPlayer.setVelocity(0);
 
-            this.player1.anims.stop()
-            this.player2.anims.stop()
+            this.localPlayer.anims.stop();
 
             this.prompt1.setVisible(false)
             this.prompt2.setVisible(false)
@@ -471,11 +453,9 @@ export default class LaboratoryScene extends Phaser.Scene {
         if (player1Nearby && player2Nearby && Phaser.Input.Keyboard.JustDown(this.inspectKey)) 
         {
             this.isTransitioning = true
-            this.player1.setVelocity(0)
-            this.player2.setVelocity(0)
+            this.localPlayer.setVelocity(0);
 
-            this.player1.anims.stop()
-            this.player2.anims.stop()
+            this.localPlayer.anims.stop();
 
             this.prompt1.setVisible(false)
             this.prompt2.setVisible(false)
@@ -493,11 +473,12 @@ export default class LaboratoryScene extends Phaser.Scene {
     }   
 
 
-    update() {
+    update(time) {
+        this.multiplayerSystem.update(time);
+        if (this.puzzleSystem.isSolved) { this.multiplayerSystem.setReady(true); return; }
         const speed = 130;
         // Reset player velocities
-        this.player1.setVelocity(0);
-        this.player2.setVelocity(0);
+        this.localPlayer.setVelocity(0);
 
         // Prevent movement during scene transition
         if (this.isTransitioning) return
@@ -505,8 +486,7 @@ export default class LaboratoryScene extends Phaser.Scene {
         // Security terminal is active
         if (this.terminalUI.isActive) {
 
-            this.player1.anims.stop()
-            this.player2.anims.stop()
+            this.localPlayer.anims.stop();
 
             this.prompt1.setVisible(false)
             this.prompt2.setVisible(false)
@@ -519,8 +499,7 @@ export default class LaboratoryScene extends Phaser.Scene {
         }
         // Compound analyzer is active
         if (this.analyzerUI.isActive) {
-            this.player1.anims.stop()
-            this.player2.anims.stop()
+            this.localPlayer.anims.stop();
 
             this.prompt1.setVisible(false)
             this.prompt2.setVisible(false)
@@ -535,8 +514,7 @@ export default class LaboratoryScene extends Phaser.Scene {
         // Dialogue is active
         if (this.dialogue.isActive) {
 
-            this.player1.anims.stop();
-            this.player2.anims.stop();
+            this.localPlayer.anims.stop();
 
             this.prompt1.setVisible(false);
             this.prompt2.setVisible(false);
@@ -551,8 +529,7 @@ export default class LaboratoryScene extends Phaser.Scene {
         // Pause player movement while a popup is open
         if (this.laboratoryUI.isOpen) {
 
-            this.player1.anims.stop();
-            this.player2.anims.stop();
+            this.localPlayer.anims.stop();
 
             this.prompt1.setVisible(false);
             this.prompt2.setVisible(false);
@@ -566,52 +543,15 @@ export default class LaboratoryScene extends Phaser.Scene {
         }
 
         // ------------------------------------
-        // PLAYER 1 MOVEMENT
-        if (this.cursors.left.isDown) {
-            this.player1.setVelocityX(-speed);
-            this.player1.play('player1-walk-left', true);
-
-        } else if (this.cursors.right.isDown) {
-            this.player1.setVelocityX(speed);
-            this.player1.play('player1-walk-right', true);
-
-        } else if (this.cursors.up.isDown) {
-            this.player1.setVelocityY(-speed);
-            this.player1.play('player1-walk-up', true);
-
-        } else if (this.cursors.down.isDown) {
-            this.player1.setVelocityY(speed);
-            this.player1.play('player1-walk-down', true);
-
-        } else {
-
-            this.player1.anims.stop();
+this.localPlayer.setVelocity(0);
+        for (const [direction,x,y] of [['left',-1,0],['right',1,0],['up',0,-1],['down',0,1]]) {
+            if (this.cursors[direction].isDown || this.wasd[direction].isDown) {
+                this.localPlayer.setVelocity(x*speed,y*speed);
+                this.localPlayer.anims.play(this.playerRole+'-walk-'+direction,true);
+                break;
+            }
         }
-
-        // ------------------------------------
-        // PLAYER 2 MOVEMENT
-        if (this.wasd.left.isDown) {
-            this.player2.setVelocityX(-speed);
-            this.player2.play('player2-walk-left', true);
-        } 
-        else if (this.wasd.right.isDown) {
-            this.player2.setVelocityX(speed);
-            this.player2.play('player2-walk-right', true);
-
-        } 
-        else if (this.wasd.up.isDown) {
-            this.player2.setVelocityY(-speed);
-            this.player2.play('player2-walk-up', true);
-
-        } 
-        else if (this.wasd.down.isDown) {
-            this.player2.setVelocityY(speed);
-            this.player2.play('player2-walk-down', true);
-
-        } else {
-            this.player2.anims.stop();
-        }
-
+        if (!this.localPlayer.body.velocity.length()) this.localPlayer.anims.stop();
 
         if (this.isTransitioning) return
 
@@ -636,7 +576,7 @@ export default class LaboratoryScene extends Phaser.Scene {
 
         // Z - ALL INTERACTIONS
         if (Phaser.Input.Keyboard.JustDown(this.inspectKey)) {
-            const nearby = nearby1 ?? nearby2
+            const nearby = this.playerRole === 'player1' ? nearby1 : nearby2
             if (nearby) {
                 if (nearby.name === 'table') {
                     this.dialogue.start([
@@ -651,8 +591,7 @@ export default class LaboratoryScene extends Phaser.Scene {
                 }
                 // Open interactive compound analyzer
                 if (nearby.name === 'Desk') {
-                    this.player1.setVelocity(0)
-                    this.player2.setVelocity(0)
+                    this.localPlayer.setVelocity(0);
 
                     this.analyzerUI.open()
                     return
@@ -664,8 +603,7 @@ export default class LaboratoryScene extends Phaser.Scene {
                         return
                     }
 
-                    this.player1.setVelocity(0)
-                    this.player2.setVelocity(0)
+                    this.localPlayer.setVelocity(0);
 
                     this.terminalUI.open()
                     return

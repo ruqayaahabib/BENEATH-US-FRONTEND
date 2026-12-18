@@ -1,6 +1,7 @@
+import socket from '../services/socket';
 export default class LaboratoryPuzzleSystem {
 
-    constructor() {
+    constructor(scene) {
 
         // Compound values
         this.compounds = {
@@ -29,7 +30,12 @@ export default class LaboratoryPuzzleSystem {
         this.isComplete = false
         this.isSolved = false
 
-        this.correctPassword = 'BEAST'
+        this.pending=false;
+        this.applyState = state => { if (!state) return; this.currentReaction=state.reaction||0; this.revealedLetters=this.reactions.slice(0,this.currentReaction).map(r=>r.letter); this.isComplete=this.currentReaction===5; this.isSolved=!!state.laboratory; scene.analyzerUI?.render(); };
+        this.applyState(scene.registry.get('session'));
+        this.onRole=a=>this.applyState(a.session);
+        socket.on('game:state',this.applyState);socket.on('game:role-assigned',this.onRole);
+        scene.events.once('shutdown',()=>{socket.off('game:state',this.applyState);socket.off('game:role-assigned',this.onRole);});
     }
 
     // Get current reaction
@@ -63,83 +69,12 @@ export default class LaboratoryPuzzleSystem {
     }
 
     // Analyze selected compounds
-    analyze() {
-        if (this.isComplete) {
-            return {
-                success: false,
-                message: 'ALL REACTIONS COMPLETE'
-            }
-        }
-
-        if (this.selectedCompounds.length !== 2){
-
-            return {
-                success: false,
-                message: 'SELECT TWO COMPOUNDS'
-            }
-        }
-
-        const first = this.compounds[this.selectedCompounds[0]]
-
-        const second = this.compounds[this.selectedCompounds[1]]
-
-        // Calculate the absolute difference
-        const difference = Math.abs(first - second)
-        const reaction = this.getCurrentReaction()
-
-        // Incorrect reaction
-        if (difference !== reaction.target) {
-
-            this.clearSelection()
-
-            return {
-                success: false,
-                message: 'REACTION FAILED'
-            }
-        }
-
-        // Successful reaction
-        this.revealedLetters.push(reaction.letter)
-
-        this.currentReaction++
-
-        this.clearSelection()
-
-        // Check puzzle completion
-        if (this.currentReaction === this.reactions.length) {
-            this.isComplete = true
-        }
-
-        return {
-            success: true,
-            letter: reaction.letter,
-            message: this.isComplete ? 'ALL REACTIONS COMPLETE' : 'REACTION SUCCESSFUL'
-        }
+    async analyze() {
+        if(this.pending||this.selectedCompounds.length!==2)return {success:false,message:'SELECT TWO COMPOUNDS'};
+        this.pending=true;
+        try {const result=await socket.timeout(5000).emitWithAck('lab:reaction',{index:this.currentReaction,ids:[...this.selectedCompounds]});this.clearSelection();return result;}catch{return {success:false,message:'CONNECTION ERROR'};}finally{this.pending=false;}
     }
 
     // Validate terminal password
-    validatePassword(password) {
-
-        if (!this.isComplete){
-
-            return {
-                success: false,
-                message: 'EXPERIMENT INCOMPLETE'
-            }
-        }
-
-        if (password.trim().toUpperCase() !== this.correctPassword){
-            return {
-                success: false,
-                message: 'ACCESS DENIED'
-            }
-        }
-
-        this.isSolved = true
-
-        return {
-            success: true,
-            message: 'ACCESS GRANTED'
-        }
-    }
+    async validatePassword(password){try{return await socket.timeout(5000).emitWithAck('lab:password',password);}catch{return {success:false};}}
 }
