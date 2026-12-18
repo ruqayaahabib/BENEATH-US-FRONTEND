@@ -285,7 +285,7 @@ export default class LaboratoryTerminalUI {
     }
 
     // Validate password
-    submitPassword() {
+    async submitPassword() {
 
         if (!this.puzzleSystem.isComplete) {
             this.setStatus(
@@ -303,7 +303,7 @@ export default class LaboratoryTerminalUI {
             return
         }
 
-        const result = this.puzzleSystem.validatePassword(this.password)
+        const result = await this.puzzleSystem.validatePassword(this.password)
 
         if (result.success) {
             this.accessGranted()

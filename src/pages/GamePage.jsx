@@ -1,5 +1,4 @@
-import { useEffect, useRef } from 'react';
-import Phaser from 'phaser';
+import { useEffect, useRef, useState } from 'react';import Phaser from 'phaser';
 import GameChat from '../components/GameChat/GameChat'
 import socket from '../services/socket'
 
@@ -14,19 +13,31 @@ import Hallway02Scene from '../scenes/Hallway02Scene';
 
 export default function GamePage({ user }) {
     const gameContainer = useRef(null);
+    const [playerRole, setPlayerRole] = useState(null);
+    const initialSession = useRef(null);
 
-    // Socket Connection
+   // Socket Connection
+useEffect(() => {
+    function handleRoleAssigned(data) {
+        initialSession.current = data.session;
+        setPlayerRole(data.playerRole);
+
+        console.log('Assigned role:', data.playerRole);
+        console.log('Team ID:', data.teamId);
+    }
+
+    socket.on('game:role-assigned', handleRoleAssigned);
+
+    socket.connect();
+
+    return () => {
+        socket.off('game:role-assigned', handleRoleAssigned);
+        socket.disconnect();
+    };
+}, []);
+
     useEffect(() => {
-
-        socket.connect()
-
-        return () => {
-            socket.disconnect()
-        }
-
-    }, [])
-
-    useEffect(() => {
+        if (!playerRole) return;
         const config = {
             type: Phaser.AUTO,
             parent: gameContainer.current,
@@ -49,6 +60,7 @@ export default function GamePage({ user }) {
                 }
             },
 
+            callbacks: { preBoot: game => { game.registry.set('playerRole', playerRole); game.registry.set('session', initialSession.current); } },
             scene: [
                 GameScene,
                 Hallway01Scene,
@@ -61,12 +73,16 @@ export default function GamePage({ user }) {
             ]
         };
 
+        const key = initialSession.current?.scene;
+        const index = config.scene.findIndex(Scene => new Scene().sys.settings.key === key);
+        if (index > 0) config.scene.unshift(config.scene.splice(index,1)[0]);
         const game = new Phaser.Game(config);
+        game.registry.set('playerRole', playerRole);
 
         return () => {
             game.destroy(true);
         };
-    }, []);
+    }, [playerRole]);
 
     return (
         <div

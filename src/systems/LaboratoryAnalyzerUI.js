@@ -228,10 +228,11 @@ export default class LaboratoryAnalyzerUI {
     }
 
     // Analyze selected compounds
-    analyze() {
+    async analyze() {
 
         if (this.puzzleSystem.isComplete) return
-        const result = this.puzzleSystem.analyze()
+        if (this.puzzleSystem.pending) return;
+        const result = await this.puzzleSystem.analyze()
         this.statusText.setText(result.message)
 
         this.statusText.setColor(

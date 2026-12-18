@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import socket from '../services/socket';
 
 export default class TerminalSystem {
     constructor(scene, interactionLayer) {
@@ -15,14 +16,8 @@ export default class TerminalSystem {
         this.slotTexts = [];
         this.isSolved = false;
 
-        this.correctSequence = [
-            'cross',
-            'skull',
-            'circleCross',
-            'triangle',
-            'crescent',
-            'diamond'
-        ];
+        this.isSubmitting = false;
+this.isDestroyed = false;
 
         // Button definitions
         this.buttonDefinitions = [
@@ -120,6 +115,37 @@ export default class TerminalSystem {
         scene.uiCamera.ignore(this.zone);
 
         this.createOverlay();
+        // Listen for shared puzzle completion
+this.handlePuzzleSolved = () => {
+    if (!this.isSolved && !this.isDestroyed) {
+        this.accessGranted();
+    }
+};
+
+socket.on(
+    'graveyard:solved',
+    this.handlePuzzleSolved
+);
+
+// Retrieve existing puzzle progress
+socket.timeout(5000).emit(
+    'graveyard:get-state',
+    (error, data) => {
+        if (!error && data?.isSolved) {
+            this.handlePuzzleSolved();
+        }
+    }
+);
+
+// Clean up when leaving the room
+scene.events.once('shutdown', () => {
+    this.isDestroyed = true;
+
+    socket.off(
+        'graveyard:solved',
+        this.handlePuzzleSolved
+    );
+});
     }
 
     // Convert artwork coordinates to screen coordinates
@@ -467,8 +493,7 @@ export default class TerminalSystem {
         if (!this.buttons[index]) return;
 
         // Lock puzzle after successful submission
-        if (this.isSolved) return;
-
+if (this.isSolved || this.isSubmitting) return;
         this.selectButton(index);
         this.animateButton(index);
 
@@ -552,30 +577,66 @@ export default class TerminalSystem {
 
     // Validate submitted sequence
     submitSequence() {
-        // Require all six symbols
-        if (this.selectedSymbols.length !== this.maxSymbols) {
-            this.setStatus(
-                'INCOMPLETE SEQUENCE',
-                '#e4bd65'
-            );
+    if (this.isSolved || this.isSubmitting) {
+        return;
+    }
 
-            this.flashStatus();
-
-            return;
-        }
-
-        // Compare entered symbols with correct answer
-        const isCorrect = this.correctSequence.every(
-            (symbol, index) =>
-                symbol === this.selectedSymbols[index]
+    // Require all six symbols
+    if (this.selectedSymbols.length !== this.maxSymbols) {
+        this.setStatus(
+            'INCOMPLETE SEQUENCE',
+            '#e4bd65'
         );
 
-        if (isCorrect) {
-            this.accessGranted();
-        } else {
-            this.accessDenied();
-        }
+        this.flashStatus();
+
+        return;
     }
+
+    if (!socket.connected) {
+        this.setStatus(
+            'CONNECTION LOST',
+            '#ff4141'
+        );
+
+        return;
+    }
+
+    this.isSubmitting = true;
+
+    this.setStatus(
+        'VALIDATING SEQUENCE...',
+        '#e4bd65'
+    );
+
+    // Submit sequence to the backend
+    socket.timeout(5000).emit(
+        'graveyard:submit',
+        [...this.selectedSymbols],
+        (error, response) => {
+            this.isSubmitting = false;
+
+            if (this.isDestroyed || this.isSolved) {
+                return;
+            }
+
+            if (error) {
+                this.setStatus(
+                    'CONNECTION ERROR',
+                    '#ff4141'
+                );
+
+                return;
+            }
+
+            if (response?.success) {
+                this.handlePuzzleSolved();
+            } else {
+                this.accessDenied();
+            }
+        }
+    );
+}
 
     // Correct answer
     accessGranted() {

@@ -1,3 +1,4 @@
+import MultiplayerSystem from '../systems/MultiplayerSystem';
 import Phaser from 'phaser';
 import HallwayDialogueSystem from '../systems/HallwayDialogueSystem';
 
@@ -165,6 +166,10 @@ export default class Hallway01Scene extends Phaser.Scene {
             right: 'D'
         });
 
+        this.playerRole = this.registry.get('playerRole');
+        this.localPlayer = this[this.playerRole];
+        this.remotePlayer = this[this.playerRole === 'player1' ? 'player2' : 'player1'];
+        this.multiplayerSystem = new MultiplayerSystem(this);
         // Prevent movement during fade-in
         this.isEntering = true;
 
@@ -184,28 +189,26 @@ export default class Hallway01Scene extends Phaser.Scene {
         );
     }
 
-    update() {
+    update(time) {
         if (this.isEntering || this.isTransitioning) {
             return;
         }
 
-        // Move Player 1
-        this.movePlayer(
-            this.player1,
-            this.cursors,
-            'player1'
-        );
+        const speed=100;
+        this.localPlayer.setVelocity(0);
+        for (const [direction,x,y] of [['left',-1,0],['right',1,0],['up',0,-1],['down',0,1]]) {
+            if (this.cursors[direction].isDown || this.wasd[direction].isDown) {
+                this.localPlayer.setVelocity(x*speed,y*speed);
+                this.localPlayer.anims.play(this.playerRole+'-walk-'+direction,true);
+                break;
+            }
+        }
+        if (!this.localPlayer.body.velocity.length()) this.localPlayer.anims.stop();
 
-        // Move Player 2
-        this.movePlayer(
-            this.player2,
-            this.wasd,
-            'player2'
-        );
-
+        this.multiplayerSystem.update(time);
         // Follow Player 1 horizontally
         this.cameras.main.scrollX =
-            this.player1.x -
+            this.localPlayer.x -
             this.cameras.main.width / 2;
 
         // Check automatic dialogue triggers
@@ -269,20 +272,7 @@ export default class Hallway01Scene extends Phaser.Scene {
             return;
         }
 
-        const player1AtExit = this.physics.overlap(
-            this.player1,
-            this.exitZone
-        );
-
-        const player2AtExit = this.physics.overlap(
-            this.player2,
-            this.exitZone
-        );
-
-        // Both players must reach the exit
-        if (player1AtExit && player2AtExit) {
-            this.transitionToLaboratory();
-        }
+        this.multiplayerSystem.setReady(this.physics.overlap(this.localPlayer,this.exitZone));
     }
 
     // Transition to Room 2

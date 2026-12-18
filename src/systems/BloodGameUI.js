@@ -12,6 +12,7 @@ export default class BloodGameUI {
         this.createInterface();
 
         this.unsubscribe = this.gameSystem.subscribe(() => {
+            if (this.gameSystem.state.status === 'lost') this.triggerDefeat();
             if (this.isActive) {
                 this.render();
             }
@@ -499,7 +500,7 @@ export default class BloodGameUI {
 
             case 'active':
                 const canChoose =
-                    view.personalDecision === null;
+                    view.personalDecision === null && !view.blocked;
 
                 this.setButtonEnabled(
                     this.donateButton,
@@ -517,7 +518,7 @@ export default class BloodGameUI {
                     );
                 } else {
                     this.statusText.setText(
-                        `LOCKED: ${view.personalDecision.toUpperCase()}`
+                        view.personalDecision ? `LOCKED: ${view.personalDecision.toUpperCase()}` : 'AWAITING SERVER...'
                     );
                 }
 
@@ -529,8 +530,9 @@ export default class BloodGameUI {
                 );
 
                 this.showContinueButton(
-                    'NEXT ROUND'
+                    view.continued ? 'WAITING FOR COMPANION' : 'NEXT ROUND'
                 );
+                this.setButtonEnabled(this.continueButton, !view.continued && !view.blocked);
 
                 break;
 
@@ -542,8 +544,9 @@ export default class BloodGameUI {
                 );
 
                 this.showContinueButton(
-                    'RETRY ROUND'
+                    view.continued ? 'WAITING FOR COMPANION' : 'RETRY ROUND'
                 );
+                this.setButtonEnabled(this.continueButton, !view.continued && !view.blocked);
 
                 break;
 
