@@ -213,19 +213,30 @@ export default class GameScene extends Phaser.Scene {
         this.player1.setCollideWorldBounds(true);
         this.player2.setCollideWorldBounds(true);
 
-        // Main camera
-        this.cameras.main.setZoom(2);
+        // Multiplayer player assignment
+this.playerRole = this.registry.get('playerRole');
 
-        this.cameras.main.startFollow(
-            this.player1
-        );
+this.localPlayer = this.playerRole === 'player1'
+    ? this.player1
+    : this.player2;
 
-        this.cameras.main.setBounds(
-            0,
-            0,
-            map.widthInPixels,
-            map.heightInPixels
-        );
+this.remotePlayer = this.playerRole === 'player1'
+    ? this.player2
+    : this.player1;
+
+// Main camera
+this.cameras.main.setZoom(2);
+
+this.cameras.main.startFollow(
+    this.localPlayer
+);
+
+this.cameras.main.setBounds(
+    0,
+    0,
+    map.widthInPixels,
+    map.heightInPixels
+);
 
         // Map collisions
         const collisionLayer = map.getObjectLayer(
