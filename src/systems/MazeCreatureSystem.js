@@ -1,50 +1,43 @@
 import Phaser from 'phaser';
 
-// The creature(s) hiding in the dark maze.
-// Every few seconds the lights flicker and go out (blackout).
-// During each blackout every creature jumps a LOT closer to the closest player,
-// but it stops a few squares away, so when the lights come back you can SEE it.
-// One second later it lunges: if you are still close, it is Game Over.
+// The creature hiding in the dark maze.
+// - In the light it is invisible, it doesn't move and it can't hurt anyone.
+// - Every few seconds the lights flicker and go out (blackout).
+// - In the dark only its glowing eyes can be seen. The eyes open first (warning),
+//   then it chases the closest player.
+// - If it touches a player before the lights come back: jump-scare, Game Over.
 export default class MazeCreatureSystem {
     constructor(scene, spawnPoints) {
         this.scene = scene;
-        this.isActive = true;          // set to false to stop the creatures (e.g. ending)
+        this.isActive = true;          // set to false to stop the creature (e.g. ending)
+        this.isChasing = false;        // true while it is chasing in the dark
 
         // Grid used to find a path through the maze (one cell = 16 x 16 pixels)
         this.cellSize = 16;
         this.buildGrid();
 
-        // How far each creature moves in one blackout (squares).
-        // It gets a lot further every time.
-        this.stepsPerBlackout = 20;
-        this.extraStepsEachTime = 6;
-        this.maxStepsPerBlackout = 60;
+        // Blackouts
+        this.blackoutTime = 5000;       // ms of darkness (the chase)
+        this.minWait = 5000;            // ms between blackouts (random between min and max)
+        this.maxWait = 8000;
+        this.eyesOpenTime = 500;        // ms the eyes glow before it starts moving (warning)
 
-        // In the dark it stops this many squares away from a player,
-        // so when the lights come back it is inside your light
-        this.keepAwaySteps = 3;
-
-        // Blackout length, and how often they happen
-        this.blackoutTime = 1500;       // ms of total darkness
-        this.minWait = 7000;            // ms between blackouts (random between min and max)
-        this.maxWait = 10000;
-
-        // After the lights come back: wait a moment, then lunge
-        this.reactionTime = 1000;       // time the players get to run (ms)
-        this.lungeSteps = 6;            // how far the lunge reaches (squares)
-        this.lungeStepTime = 70;        // speed of the lunge (ms per square)
+        // Speed (time per square: smaller = faster). Players walk 160 ms per square.
+        this.farStepTime = 60;          // far away (off screen): it closes in quickly
+        this.chaseStepTime = 170;       // near the players: a little slower than them
+        this.nearDistance = 260;        // "near" = this many pixels away
 
         // Creature picture: 3 frames for each direction (stand, step, step)
         // down = 0-2, up = 3-5, left = 6-8, right = 9-11
         this.standFrames = { down: 0, up: 3, left: 6, right: 9 };
 
-        // Where the eyes are on each picture (from its feet, in pixels)
-        // up = facing away, so no eyes
+        // Where the eyes are on each picture (from its feet, in pixels).
+        // Facing away (up) the eyes still glow through the dark, so you always see it coming.
         this.eyeSpots = {
             down: [[-4, -39], [2, -39]],
+            up: [[-4, -41], [2, -41]],
             left: [[-13, -43]],
-            right: [[10, -37]],
-            up: []
+            right: [[10, -37]]
         };
 
         this.makeAnimations();
@@ -90,25 +83,18 @@ export default class MazeCreatureSystem {
         g.destroy();
     }
 
-    // One creature: its body, its glowing eyes and what it is doing
+    // One creature: its (invisible) body, its glowing eyes and what it is doing
     makeCreature(point) {
         const scene = this.scene;
 
+        // The body is invisible. It is only shown for the jump-scare when it catches someone.
         const sprite = scene.add.sprite(point.x, point.y, 'mazeCreature', this.standFrames.down)
-            .setOrigin(0.5, 1);            // position = its feet
+            .setOrigin(0.5, 1)             // position = its feet
+            .setAlpha(0);
         scene.uiCamera.ignore(sprite);
 
-        // Slow breathing so it never looks completely still
-        scene.tweens.add({
-            targets: sprite,
-            scaleY: 1.04,
-            duration: 900,
-            yoyo: true,
-            repeat: -1,
-            ease: 'Sine.easeInOut'
-        });
-
-        // Two glowing eyes, drawn ABOVE the darkness (1000000), below the text
+        // Two glowing eyes, drawn ABOVE the darkness (1000000), below the text.
+        // They only show in the dark.
         const eyes = [
             scene.add.image(0, 0, 'creatureEye'),
             scene.add.image(0, 0, 'creatureEye')
@@ -116,16 +102,8 @@ export default class MazeCreatureSystem {
 
         eyes.forEach(eye => {
             eye.setDepth(1000000.5);
+            eye.setVisible(false);
             scene.uiCamera.ignore(eye);
-        });
-
-        scene.tweens.add({
-            targets: eyes,
-            alpha: 0.55,
-            duration: 700,
-            yoyo: true,
-            repeat: -1,
-            ease: 'Sine.easeInOut'
         });
 
         return {
@@ -193,7 +171,7 @@ export default class MazeCreatureSystem {
                 return;
             }
 
-            // Don't black out while someone is reading the walkie-talkie
+            // Don't black out while someone is reading a dialogue
             if (this.scene.dialogue.isActive) {
                 this.scheduleBlackout(2000);
                 return;
@@ -220,31 +198,28 @@ export default class MazeCreatureSystem {
         });
     }
 
-    // Lights out: every creature jumps closer
+    // Lights out: the eyes open, then the chase starts
     blackout() {
         const scene = this.scene;
 
         scene.lightsOut = true;
 
-        // Cells where a creature will stop, so two creatures don't end up on the same spot
-        const takenCells = new Set();
-
-        this.creatures.forEach(creature => {
-            this.moveTowardClosestPlayer(creature, takenCells);
+        // The eyes glow for a moment first: that's the warning to run
+        scene.time.delayedCall(this.eyesOpenTime, () => {
+            if (this.isActive && scene.lightsOut) {
+                this.isChasing = true;
+            }
         });
 
         scene.time.delayedCall(this.blackoutTime, () => {
+            // Lights are back: it freezes where it is (invisible)
             scene.lightsOut = false;
+            this.isChasing = false;
 
-            // A lot further next time
-            this.stepsPerBlackout = Math.min(
-                this.stepsPerBlackout + this.extraStepsEachTime,
-                this.maxStepsPerBlackout
-            );
-
-            // Lights are back: the players see them, then they lunge
-            scene.time.delayedCall(this.reactionTime, () => {
-                this.creatures.forEach(creature => this.lunge(creature));
+            this.creatures.forEach(creature => {
+                creature.walkTween?.stop();
+                creature.isMoving = false;
+                this.standStill(creature);
             });
 
             if (this.isActive) {
@@ -253,103 +228,54 @@ export default class MazeCreatureSystem {
         });
     }
 
-    // In the dark: walk toward the closest player, but stop a few squares away
-    moveTowardClosestPlayer(creature, takenCells) {
-        const path = this.findPathToClosestPlayer(creature);
-
-        if (!path) {
-            return;
-        }
-
-        // Never closer than keepAwaySteps, and only part of the way in one blackout
-        let stepCount = Math.min(this.stepsPerBlackout, path.length - 1 - this.keepAwaySteps);
-
-        // Don't stop on the same square as the other creature
-        while (stepCount > 0 && takenCells.has(this.cellIndex(path[stepCount]))) {
-            stepCount--;
-        }
-
-        if (stepCount < 1) {
-            return;
-        }
-
-        takenCells.add(this.cellIndex(path[stepCount]));
-
-        // Finish the walk just before the lights come back on
-        this.walkPath(creature, path.slice(1, stepCount + 1), this.blackoutTime - 100);
-    }
-
-    // Quick attack with the lights on.
-    // If a player is still close (did not run), it reaches them.
-    lunge(creature) {
-        if (!this.isActive || this.scene.lightsOut) {
+    // One step toward the closest player (called every frame during the chase)
+    chaseStep(creature) {
+        if (creature.isMoving) {
             return;
         }
 
         const path = this.findPathToClosestPlayer(creature);
 
-        // Too far away: the players got away this time
-        if (!path || path.length < 2 || path.length - 1 > this.lungeSteps) {
+        if (!path || path.length < 2) {
             return;
         }
 
-        this.walkPath(creature, path.slice(1), this.lungeStepTime * (path.length - 1));
+        // Far away: it closes in fast. Near: a bit slower than the players.
+        const distance = this.distanceToClosestPlayer(creature);
+        const stepTime = distance > this.nearDistance ? this.farStepTime : this.chaseStepTime;
+
+        this.walkPath(creature, [path[1]], stepTime);
     }
 
-    // Walk along a list of cells in exactly the given time
-    // (one smooth movement along the whole path)
-    walkPath(creature, steps, duration) {
-        // Stop any walk that is still going
+    // Walk along a list of cells in exactly the given time per cell
+    walkPath(creature, steps, stepTime) {
         creature.walkTween?.stop();
         creature.isMoving = true;
 
-        // Pixel points to walk through: where it is now, then the centre of each cell
-        const points = [{ x: creature.sprite.x, y: creature.sprite.y }].concat(
-            steps.map(cell => ({
+        let previous = this.toCell(creature.sprite.x, creature.sprite.y - 4);
+
+        const moves = steps.map(cell => {
+            const direction = this.getDirection(previous, cell);
+            previous = cell;
+
+            return {
                 x: cell.c * this.cellSize + this.cellSize / 2,
-                y: cell.r * this.cellSize + this.cellSize / 2 + 4
-            }))
-        );
+                y: cell.r * this.cellSize + this.cellSize / 2 + 4,
+                duration: stepTime,
+                onStart: () => {
+                    creature.facing = direction;
+                    creature.sprite.anims.play(`creature-walk-${direction}`, true);
+                }
+            };
+        });
 
-        const segments = points.length - 1;
-        const stepTime = duration / segments;
-        const progress = { value: 0 };
-
-        creature.walkTween = this.scene.tweens.add({
-            targets: progress,
-            value: segments,
-            duration: duration,
-            onUpdate: () => {
-                // Which part of the path are we on, and how far along it
-                const index = Math.min(Math.floor(progress.value), segments - 1);
-                const t = progress.value - index;
-                const from = points[index];
-                const to = points[index + 1];
-
-                creature.sprite.setPosition(
-                    Phaser.Math.Linear(from.x, to.x, t),
-                    Phaser.Math.Linear(from.y, to.y, t)
-                );
-
-                // Face the way it is walking
-                const direction = this.getDirection(
-                    this.toCell(from.x, from.y - 4),
-                    this.toCell(to.x, to.y - 4)
-                );
-                this.walkAnimation(creature, direction, stepTime);
-            },
+        creature.walkTween = this.scene.tweens.chain({
+            targets: creature.sprite,
+            tweens: moves,
             onComplete: () => {
                 creature.isMoving = false;
-                this.standStill(creature);
             }
         });
-    }
-
-    // Play the walking animation facing a direction (faster steps = faster legs)
-    walkAnimation(creature, direction, stepTime) {
-        creature.facing = direction;
-        creature.sprite.anims.play(`creature-walk-${direction}`, true);
-        creature.sprite.anims.timeScale = Phaser.Math.Clamp(200 / stepTime, 0.6, 2.5);
     }
 
     // Stop the walking animation and show the standing picture
@@ -361,21 +287,39 @@ export default class MazeCreatureSystem {
         creature.sprite.setFrame(this.standFrames[creature.facing]);
     }
 
-    // Keep the eyes on the creature's face
+    // Eyes: on its face, and only visible in the dark
     updateEyes(creature) {
+        const showEyes = this.isActive && this.scene.lightsOut && !this.scene.totalDarkness;
         const spots = this.eyeSpots[creature.facing];
 
         creature.eyes.forEach((eye, index) => {
             const spot = spots[index];
-            eye.setVisible(Boolean(spot));
+            eye.setVisible(showEyes && Boolean(spot));
 
             if (spot) {
-                eye.setPosition(
-                    creature.sprite.x + spot[0],
-                    creature.sprite.y + spot[1] * creature.sprite.scaleY
-                );
+                eye.setPosition(creature.sprite.x + spot[0], creature.sprite.y + spot[1]);
             }
         });
+    }
+
+    // The player closest to a creature
+    closestPlayer(creature) {
+        const players = [this.scene.player1, this.scene.player2];
+
+        return players.reduce((closest, player) => {
+            const d = Phaser.Math.Distance.Between(player.x, player.y, creature.sprite.x, creature.sprite.y);
+            const best = Phaser.Math.Distance.Between(closest.x, closest.y, creature.sprite.x, creature.sprite.y);
+            return d < best ? player : closest;
+        });
+    }
+
+    // Straight-line distance from a creature to the closest player (in pixels)
+    distanceToClosestPlayer(creature) {
+        const players = [this.scene.player1, this.scene.player2];
+
+        return Math.min(...players.map(player =>
+            Phaser.Math.Distance.Between(player.x, player.y + 12, creature.sprite.x, creature.sprite.y - 10)
+        ));
     }
 
     // Path from a creature to whichever player is closest
@@ -396,7 +340,7 @@ export default class MazeCreatureSystem {
 
         const startIndex = this.cellIndex(start);
 
-        // A player inside the elevator can't be reached
+        // A player inside the safe zone can't be reached
         const targetSet = new Set(
             targets
                 .map(t => this.cellIndex(t))
@@ -430,7 +374,7 @@ export default class MazeCreatureSystem {
                 const next = nr * this.cols + nc;
 
                 // Walls block it (but a player's own cell is always allowed),
-                // and it never goes into the elevator
+                // and it never goes into the safe zone
                 if (visited[next] || this.noGo[next] || (this.blocked[next] && !targetSet.has(next))) {
                     return;
                 }
@@ -474,22 +418,23 @@ export default class MazeCreatureSystem {
         return cell.r * this.cols + cell.c;
     }
 
-    // Call every frame: draw order, eyes, and catching players
+    // Call every frame: eyes, chasing and catching
     update() {
         this.creatures.forEach(creature => {
-            // In front of / behind players depending on who is lower
             creature.sprite.setDepth(creature.sprite.y);
             this.updateEyes(creature);
         });
 
-        // Can only catch someone when the lights are on (so you always see it)
-        if (!this.isActive || this.scene.lightsOut) {
+        // Only dangerous while chasing in the dark
+        if (!this.isActive || !this.isChasing) {
             return;
         }
 
+        this.creatures.forEach(creature => this.chaseStep(creature));
+
         const players = [this.scene.player1, this.scene.player2];
 
-        const caught = this.creatures.some(creature =>
+        const caught = this.creatures.find(creature =>
             players.some(player =>
                 Phaser.Math.Distance.Between(
                     player.x,
@@ -501,33 +446,55 @@ export default class MazeCreatureSystem {
         );
 
         if (caught) {
-            this.catchPlayer();
+            this.catchPlayer(caught);
         }
     }
 
-    // Game Over (same as the blood game)
-    catchPlayer() {
+    // Caught: jump-scare (the body shows for a moment), then Game Over
+    catchPlayer(creature) {
         this.isActive = false;
+        this.isChasing = false;
         this.blackoutTimer?.remove();
 
-        this.creatures.forEach(creature => {
-            creature.walkTween?.stop();
-            this.standStill(creature);
+        this.creatures.forEach(c => {
+            c.walkTween?.stop();
+            this.standStill(c);
         });
 
         const scene = this.scene;
         scene.isCaught = true;
         scene.stopPlayers();
 
-        console.log('A creature caught a player');
+        console.log('The creature caught a player');
 
-        scene.cameras.main.shake(400, 0.01);
-        scene.cameras.main.fadeOut(1200, 0, 0, 0);
+        // Jump-scare: the creature's body appears right BESIDE the caught player,
+        // facing them, ABOVE the darkness
+        const player = this.closestPlayer(creature);
+        const fromLeft = creature.sprite.x < player.x;
 
-        scene.cameras.main.once('camerafadeoutcomplete', () => {
-            scene.scene.start('GameOverScene', {
-                message: 'IT FOUND YOU IN THE DARK.'
-            });
+        creature.facing = fromLeft ? 'right' : 'left';
+        this.standStill(creature);
+        creature.sprite
+            .setPosition(player.x + (fromLeft ? -28 : 28), player.y + 24)   // next to them, same floor level
+            .setDepth(1000000.6)
+            .setAlpha(1)
+            .setScale(1);
+
+        // Small lunge toward the player
+        scene.tweens.add({
+            targets: creature.sprite,
+            x: player.x + (fromLeft ? -20 : 20),
+            scale: 1.15,
+            duration: 200,
+            ease: 'Back.easeOut'
+        });
+
+        scene.cameras.main.flash(200, 120, 0, 0);
+        scene.cameras.main.shake(500, 0.015);
+
+        // The maze's own Game Over screen (with try again)
+        scene.time.delayedCall(700, () => {
+            scene.endingSystem.showGameOver('IT FOUND YOU IN THE DARK.');
         });
     }
 }

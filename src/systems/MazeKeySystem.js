@@ -123,9 +123,14 @@ export default class MazeKeySystem {
         return this.keys.some(key => key.holder === playerName && !key.used);
     }
 
+    // Has this player already put a key into the panel? (each player gets only one)
+    hasUsedKey(playerName) {
+        return this.keys.some(key => key.holder === playerName && key.used);
+    }
+
     // Pick up a key
     pickUp(key, playerName) {
-        if (key.holder !== null || this.isHolding(playerName)) {
+        if (key.holder !== null || this.isHolding(playerName) || this.hasUsedKey(playerName)) {
             return false;
         }
 

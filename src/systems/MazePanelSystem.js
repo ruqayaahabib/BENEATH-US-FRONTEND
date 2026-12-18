@@ -82,8 +82,7 @@ export default class MazePanelSystem {
 
         console.log(`${playerName} inserted the real key`);
 
-        // Open the elevator
-        this.scene.openElevator();
+        // The elevator stays closed: the survivor opens it with Z (in MazeScene)
 
         // Let MazeScene know (used later for the ending)
         this.scene.events.emit('panelUnlocked', playerName);
