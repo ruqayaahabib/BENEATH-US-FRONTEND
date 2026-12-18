@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef } from 'react'
 import './GameChat.css'
+import socket from '../../services/socket'
 
-export default function GameChat() {
+export default function GameChat({ user }) {
     const [isOpen, setIsOpen] = useState(false)
     const [message, setMessage] = useState('')
     const [messages, setMessages] = useState([])
+    const [unreadCount, setUnreadCount] = useState(0)
 
     const messagesEnd = useRef(null)
 
@@ -41,19 +43,45 @@ export default function GameChat() {
         })
     }, [messages, isOpen])
 
+    // Receive messages
+    useEffect(() => {
+        function handleReceiveMessage(newMessage) {
+            setMessages(previous => [...previous, newMessage])
+            if (!isOpen) {
+                setUnreadCount(previous => previous + 1)
+            }
+
+        }
+        socket.on('receive-message', handleReceiveMessage)
+        return () => {
+            socket.off('receive-message', handleReceiveMessage)
+        }
+
+    }, [isOpen])
+
+    // Reset unread messages when chat opens
+    useEffect(() => {
+
+        if (isOpen) {
+            setUnreadCount(0)
+        }
+
+    }, [isOpen])
+
     // Send message
     function handleSend(event) {
         event.preventDefault()
         
         if (!message.trim()) return
+        if (!socket.connected) return
 
-        const newMessage = {
-            sender: 'You',
-            text: message.trim()
-        }
-
-        setMessages(previous => [...previous, newMessage])
-        setMessage('')
+        socket.timeout(5000).emit('send-message', message.trim(), (err, response) => {
+            if (err || !response?.success) {
+                console.log('Message could not be sent')
+                return
+            }
+            setMessage('')
+        })
     }
 
     return (
@@ -74,13 +102,18 @@ export default function GameChat() {
                             Communication channel established.
                         </p>
                         {messages.map((item, index) => (
-                            <p key={index}>
-                                <span className="game-chat-sender">
-                                    {item.sender}:
-                                </span>
-                                {' '}{item.text}
-                            </p>
-                        ))}
+                        <p key={index}>
+                            <span
+                                className={
+                                    item.senderId === user?._id
+                                        ? 'game-chat-sender game-chat-self'
+                                        : 'game-chat-sender game-chat-teammate'
+                                }>
+                                {item.senderId === user?._id ? 'You' : item.sender}:
+                            </span>
+                            {' '}{item.text}
+                        </p>
+                    ))}
 
                         <div ref={messagesEnd} />
 
@@ -109,6 +142,12 @@ export default function GameChat() {
                     className="game-chat-trigger"
                     onClick={() => setIsOpen(true)}>
                     [ C ] OPEN CHAT
+
+                    {unreadCount > 0 && (
+                        <span className="game-chat-unread">
+                            {unreadCount} NEW
+                        </span>
+                    )}
                 </div>
             )}
 

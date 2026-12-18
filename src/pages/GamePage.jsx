@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import Phaser from 'phaser';
 import GameChat from '../components/GameChat/GameChat'
-
+import socket from '../services/socket'
 
 import GameScene from '../scenes/GameScene';
 import Hallway01Scene from '../scenes/Hallway01Scene';
@@ -12,8 +12,19 @@ import MazeScene from '../scenes/MazeScene';
 import GameOverScene from '../scenes/GameOverScene';
 import Hallway02Scene from '../scenes/Hallway02Scene';
 
-export default function GamePage() {
+export default function GamePage({ user }) {
     const gameContainer = useRef(null);
+
+    // Socket Connection
+    useEffect(() => {
+
+        socket.connect()
+
+        return () => {
+            socket.disconnect()
+        }
+
+    }, [])
 
     useEffect(() => {
         const config = {
@@ -74,7 +85,7 @@ export default function GamePage() {
                 }}
             />
 
-            <GameChat />
+            <GameChat user={user} />
         </div>
     )
 }

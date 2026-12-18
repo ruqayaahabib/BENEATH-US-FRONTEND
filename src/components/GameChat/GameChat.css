@@ -104,3 +104,27 @@
     scrollbar-width: thin;
     scrollbar-color: #653330 #111111;
 }
+
+
+.game-chat-trigger {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.game-chat-unread {
+    background: #8c2929;
+    color: #ffffff;
+    padding: 3px 6px;
+    font-size: 10px;
+    font-weight: bold;
+    border-radius: 2px;
+}
+
+.game-chat-self {
+    color: #c47770;
+}
+
+.game-chat-teammate {
+    color: #c6ad78;
+}
