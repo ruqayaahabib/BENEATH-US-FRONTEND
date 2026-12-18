@@ -36,7 +36,7 @@ function App() {
           path="/dashboard"
           element={user ? <Dashboard user={user} /> : <Navigate to="/sign-in" />}
         />
-        <Route path="/game" element={<GamePage />} />
+        <Route path="/game" element={<GamePage user={user} />} />
       </Routes>
     </div>
   );
