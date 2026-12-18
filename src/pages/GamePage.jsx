@@ -1,5 +1,4 @@
-import { useEffect, useRef } from 'react';
-import Phaser from 'phaser';
+import { useEffect, useRef, useState } from 'react';import Phaser from 'phaser';
 import GameChat from '../components/GameChat/GameChat'
 import socket from '../services/socket'
 
@@ -14,19 +13,29 @@ import Hallway02Scene from '../scenes/Hallway02Scene';
 
 export default function GamePage({ user }) {
     const gameContainer = useRef(null);
+    const [playerRole, setPlayerRole] = useState(null);
 
-    // Socket Connection
+   // Socket Connection
+useEffect(() => {
+    function handleRoleAssigned(data) {
+        setPlayerRole(data.playerRole);
+
+        console.log('Assigned role:', data.playerRole);
+        console.log('Team ID:', data.teamId);
+    }
+
+    socket.on('game:role-assigned', handleRoleAssigned);
+
+    socket.connect();
+
+    return () => {
+        socket.off('game:role-assigned', handleRoleAssigned);
+        socket.disconnect();
+    };
+}, []);
+
     useEffect(() => {
-
-        socket.connect()
-
-        return () => {
-            socket.disconnect()
-        }
-
-    }, [])
-
-    useEffect(() => {
+        if (!playerRole) return;
         const config = {
             type: Phaser.AUTO,
             parent: gameContainer.current,
@@ -62,11 +71,12 @@ export default function GamePage({ user }) {
         };
 
         const game = new Phaser.Game(config);
+        game.registry.set('playerRole', playerRole);
 
         return () => {
             game.destroy(true);
         };
-    }, []);
+    }, [playerRole]);
 
     return (
         <div
