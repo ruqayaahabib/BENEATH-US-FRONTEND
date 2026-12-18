@@ -419,25 +419,24 @@ console.log('Gas sequence initiated');
 startBlackout() {
     this.isEntering = true;
 
-    // Stop both players
     this.player1.setVelocity(0);
     this.player2.setVelocity(0);
 
     this.player1.anims.stop();
     this.player2.anims.stop();
 
-    // Fade to black
+    this.cameras.main.once('camerafadeoutcomplete', () => {
+        this.gasSystem.stop();
+
+const playerRole = 'player2';
+
+const nextScene = playerRole === 'player1'
+    ? 'BloodRoomAScene'
+    : 'BloodRoomBScene';
+
+this.scene.start(nextScene);    });
+
     this.cameras.main.fadeOut(2000, 0, 0, 0);
-
-    // Stop gas once the screen is black
-    this.cameras.main.once(
-        'camerafadeoutcomplete',
-        () => {
-            this.gasSystem.stop();
-
-            console.log('Both players unconscious');
-        }
-    );
 }
     // Create collisions from Tiled
     createHallwayCollisions(tiledMap) {
