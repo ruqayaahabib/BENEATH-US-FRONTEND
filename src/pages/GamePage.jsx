@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import Phaser from 'phaser';
+import GameChat from '../components/GameChat/GameChat'
+
 
 import GameScene from '../scenes/GameScene';
 import Hallway01Scene from '../scenes/Hallway01Scene';
@@ -57,13 +59,22 @@ export default function GamePage() {
 
     return (
         <div
-            ref={gameContainer}
             style={{
+                position: 'relative',
                 width: '100%',
                 height: '100dvh',
                 overflow: 'hidden',
                 backgroundColor: '#151515'
-            }}
-        />
-    );
+            }}>
+            <div
+                ref={gameContainer}
+                style={{
+                    width: '100%',
+                    height: '100%'
+                }}
+            />
+
+            <GameChat />
+        </div>
+    )
 }
