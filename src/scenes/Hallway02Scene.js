@@ -422,17 +422,12 @@ console.log('Gas sequence initiated');
 startBlackout() {
     this.isEntering = true;
 
-    // Stop both players
     this.player1.setVelocity(0);
     this.player2.setVelocity(0);
 
     this.player1.anims.stop();
     this.player2.anims.stop();
 
-    // Fade to black
-    this.cameras.main.fadeOut(2000, 0, 0, 0);
-
-    // Stop gas once the screen is black
     this.cameras.main.once(
         'camerafadeoutcomplete',
         () => {
@@ -441,6 +436,8 @@ startBlackout() {
             this.multiplayerSystem.setReady(true);
         }
     );
+
+    this.cameras.main.fadeOut(2000, 0, 0, 0);
 }
     // Create collisions from Tiled
     createHallwayCollisions(tiledMap) {
