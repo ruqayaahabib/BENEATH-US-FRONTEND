@@ -1,13 +1,5 @@
 import Phaser from 'phaser';
 
-// The ending of the maze.
-// When the player with the real key walks into the open elevator:
-// 1. the doors close with them inside,
-// 2. the elevator goes up (green light, arrow, floor B1 -> G), the lights die for good,
-// 3. in the dark, the creature takes the player left behind,
-// 4. the walkie-talkie confirms one survivor,
-// 5. the ending screen shows who escaped.
-// It also has the maze's Game Over screen (caught by the creature), with try again.
 export default class MazeEndingSystem {
     constructor(scene) {
         this.scene = scene;
@@ -110,18 +102,21 @@ export default class MazeEndingSystem {
     }
 
     // Call every frame (before the ending): is the survivor inside the elevator?
+    // Only the survivor's own laptop checks this. It tells the server,
+    // and the server starts the ending on both laptops.
     checkForEscape() {
         const scene = this.scene;
         const survivorName = scene.panelSystem.survivor;
 
-        if (this.isPlaying || !survivorName || !scene.elevatorOpen) {
+        if (this.isPlaying || this.escapeSent || !survivorName || !scene.elevatorOpen || survivorName !== scene.playerRole) {
             return;
         }
 
         const survivor = scene[survivorName];
 
         if (scene.physics.overlap(survivor, this.insideZone)) {
-            this.start(survivorName);
+            this.escapeSent = true;
+            scene.mazeSync.escape();
         }
     }
 
@@ -334,7 +329,9 @@ export default class MazeEndingSystem {
 
             canRetry = false;
             scene.input.keyboard.off('keydown-Z', tryAgain);
-            scene.scene.restart();
+
+            // Ask the server: it starts the maze again for BOTH players
+            scene.mazeSync.retry();
         };
 
         scene.input.keyboard.on('keydown-Z', tryAgain);
