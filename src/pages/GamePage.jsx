@@ -10,6 +10,7 @@ import BloodRoomBScene from '../scenes/BloodRoomBScene';
 import MazeScene from '../scenes/MazeScene';
 import GameOverScene from '../scenes/GameOverScene';
 import Hallway02Scene from '../scenes/Hallway02Scene';
+import Hallway03Scene from '../scenes/Hallway03Scene';
 
 export default function GamePage({ user }) {
     const gameContainer = useRef(null);
@@ -68,6 +69,7 @@ useEffect(() => {
                 Hallway02Scene,
                 BloodRoomAScene,
                 BloodRoomBScene,
+                 Hallway03Scene,
                 MazeScene,
                 GameOverScene
             ]
