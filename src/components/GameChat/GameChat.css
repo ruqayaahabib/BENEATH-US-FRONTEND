@@ -128,3 +128,75 @@
 .game-chat-teammate {
     color: #c6ad78;
 }
+.game-chat-status {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 12px;
+    font-size: 10px;
+    letter-spacing: 1px;
+    border-bottom: 1px solid #302020;
+}
+
+.game-chat-status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.game-chat-status.connected {
+    color: #73967a;
+}
+
+.game-chat-status.reconnecting {
+    color: #c6ad78;
+}
+
+.game-chat-status.disconnected {
+    color: #c47770;
+}.game-chat-status {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 12px;
+    font-size: 10px;
+    letter-spacing: 1px;
+    border-bottom: 1px solid #302020;
+}
+
+.game-chat-status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.game-chat-status.connected {
+    color: #73967a;
+}
+
+.game-chat-status.reconnecting {
+    color: #c6ad78;
+}
+
+.game-chat-status.disconnected {
+    color: #c47770;
+}
+
+.game-chat-error {
+    padding: 8px 12px;
+    color: #c47770;
+    background: rgba(140, 41, 41, 0.12);
+    border-top: 1px solid #653330;
+    font-size: 11px;
+}
+
+.game-chat-input button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.game-chat-input button:disabled:hover {
+    background: #361b1b;
+}

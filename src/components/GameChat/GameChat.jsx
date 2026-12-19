@@ -7,6 +7,10 @@ export default function GameChat({ user }) {
     const [message, setMessage] = useState('')
     const [messages, setMessages] = useState([])
     const [unreadCount, setUnreadCount] = useState(0)
+    const [connectionStatus, setConnectionStatus] = useState('disconnected')
+    const [error, setError] = useState('')
+    const [isSending, setIsSending] = useState(false)
+    const sendingRef = useRef(false)
 
     const messagesEnd = useRef(null)
 
@@ -68,19 +72,85 @@ export default function GameChat({ user }) {
 
     }, [isOpen])
 
+    // Connection status
+    useEffect(() => {
+        function handleConnect() {
+            setConnectionStatus('reconnecting')
+        }
+
+        function handleChatReady() {
+            setConnectionStatus('connected')
+        }
+
+        function handleChatUnavailable() {
+            setConnectionStatus('disconnected')
+        }
+
+        function handleDisconnect() {
+            setConnectionStatus(
+                socket.active ? 'reconnecting' : 'disconnected'
+            )
+        }
+
+        function handleReconnect() {
+            setConnectionStatus('reconnecting')
+        }
+
+        function handleConnectionError() {
+            setConnectionStatus(
+                socket.active ? 'reconnecting' : 'disconnected'
+            )
+        }
+
+        function handleReconnectFailed() {
+            setConnectionStatus('disconnected')
+        }
+
+        socket.on('connect', handleConnect)
+        socket.on('chat-ready', handleChatReady)
+        socket.on('chat-unavailable', handleChatUnavailable)
+        socket.on('disconnect', handleDisconnect)
+        socket.on('connect_error', handleConnectionError)
+
+        socket.io.on('reconnect_attempt', handleReconnect)
+        socket.io.on('reconnect_failed', handleReconnectFailed)
+
+        return () => {
+            socket.off('connect', handleConnect)
+            socket.off('chat-ready', handleChatReady)
+            socket.off('chat-unavailable', handleChatUnavailable)
+            socket.off('disconnect', handleDisconnect)
+            socket.off('connect_error', handleConnectionError)
+
+            socket.io.off('reconnect_attempt', handleReconnect)
+            socket.io.off('reconnect_failed', handleReconnectFailed)
+        }
+    }, [])
+
     // Send message
     function handleSend(event) {
         event.preventDefault()
         
-        if (!message.trim()) return
-        if (!socket.connected) return
+        const text = message.trim()
+        if (!text || sendingRef.current) return
 
-        socket.timeout(5000).emit('send-message', message.trim(), (err, response) => {
+        if (!socket.connected || connectionStatus !== 'connected'){
+            setError('Chat is not available. Please try again.')
+            return
+        }
+        sendingRef.current = true
+        setIsSending(true)
+        setError('')
+
+        socket.timeout(5000).emit('send-message', text, (err, response) => {
+            sendingRef.current = false
+            setIsSending(false)
+
             if (err || !response?.success) {
-                console.log('Message could not be sent')
+                setError('Message could not be confirmed.')
                 return
             }
-            setMessage('')
+            setMessage(previous => previous.trim() === text ? '' : previous)
         })
     }
 
@@ -95,6 +165,12 @@ export default function GameChat({ user }) {
                         <span className="game-chat-close" onClick={() => setIsOpen(false)}>
                             [ C ] CLOSE
                         </span>
+                    </div>
+
+                    <div className={`game-chat-status ${connectionStatus}`}>
+                        <span className="game-chat-status-dot" />
+                        {connectionStatus.toUpperCase()}
+
                     </div>
 
                     <div className="game-chat-messages">
@@ -118,6 +194,11 @@ export default function GameChat({ user }) {
                         <div ref={messagesEnd} />
 
                     </div>
+                    {error && (
+                        <div className="game-chat-error">
+                            {error}
+                        </div>
+                    )}
                     <form
                         className="game-chat-input"
                         onSubmit={handleSend}
@@ -130,8 +211,12 @@ export default function GameChat({ user }) {
                             maxLength={200}
                             autoComplete="off"/>
 
-                        <button type="submit">
-                            SEND
+                        <button
+                            type="submit"
+                            disabled={
+                                isSending || connectionStatus !== 'connected' || !message.trim()
+                            }>
+                            {isSending ? 'SENDING...' : 'SEND'}
                         </button>
 
                     </form>
