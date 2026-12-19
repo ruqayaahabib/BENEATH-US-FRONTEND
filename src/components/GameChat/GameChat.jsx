@@ -147,7 +147,7 @@ export default function GameChat({ user }) {
             setIsSending(false)
 
             if (err || !response?.success) {
-                setError('Message could not be confirmed.')
+                setError(response?.message || 'Message could not be confirmed.')
                 return
             }
             setMessage(previous => previous.trim() === text ? '' : previous)
