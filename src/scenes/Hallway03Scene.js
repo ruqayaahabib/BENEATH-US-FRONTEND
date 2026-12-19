@@ -192,13 +192,20 @@ export default class Hallway03Scene extends Phaser.Scene {
         this.remotePlayer = this[this.playerRole === 'player1' ? 'player2' : 'player1'];
         this.multiplayerSystem = new MultiplayerSystem(this);
 
-        // Camera boundaries
+        // Camera boundaries.
+        // A little extra room on the left and right, so the camera can keep
+        // each player in the middle of the screen, even in the side corridors
+        const sideRoom = 200;
+
         this.cameras.main.setBounds(
+            -sideRoom,
             0,
-            0,
-            this.mapWidth,
+            this.mapWidth + sideRoom * 2,
             this.mapHeight
         );
+
+        // The extra room is pure black, same as the empty parts of the map
+        this.cameras.main.setBackgroundColor('#000000');
         // Zoom in a bit so the players look bigger
         this.cameras.main.setZoom(1.3);
 
