@@ -1,14 +1,10 @@
 import Phaser from 'phaser';
 
-// The creature hiding in the dark maze.
-// - In the light it is invisible, it doesn't move and it can't hurt anyone.
-// - Every few seconds the lights flicker and go out (blackout).
-// - In the dark only its glowing eyes can be seen. The eyes open first (warning),
-//   then it chases the closest player.
-// - If it touches a player before the lights come back: jump-scare, Game Over.
 export default class MazeCreatureSystem {
-    constructor(scene, spawnPoints) {
+    constructor(scene, spawnPoints, isLeader = true) {
         this.scene = scene;
+        this.isLeader = isLeader;
+        this.target = null;            // follower: where Player 1's laptop says the creature is
         this.isActive = true;          // set to false to stop the creature (e.g. ending)
         this.isChasing = false;        // true while it is chasing in the dark
 
@@ -46,8 +42,73 @@ export default class MazeCreatureSystem {
         // One creature for every spawn point
         this.creatures = spawnPoints.map(point => this.makeCreature(point));
 
-        // Start the first blackout a bit after entering the maze
-        this.scheduleBlackout(10000);
+        // Start the first blackout a bit after entering the maze (leader only)
+        if (this.isLeader) {
+            this.scheduleBlackout(10000);
+        }
+    }
+
+    // Leader: what Player 2's laptop needs to show the same creature
+    getState() {
+        const creature = this.creatures[0];
+
+        return {
+            x: Math.round(creature.sprite.x),
+            y: Math.round(creature.sprite.y),
+            facing: creature.facing,
+            moving: creature.isMoving,
+            lightsOut: this.scene.lightsOut,
+            flicker: this.scene.lightsFlicker,
+            active: this.isActive
+        };
+    }
+
+    // Follower: copy the creature and the lights from Player 1's laptop
+    applyState(state) {
+        if (!state || this.isLeader || !this.isActive) {
+            return;
+        }
+
+        const creature = this.creatures[0];
+
+        // First message: jump straight there
+        if (!this.target) {
+            creature.sprite.setPosition(state.x, state.y);
+        }
+
+        this.target = { x: state.x, y: state.y };
+
+        // Walking or standing, facing the same way
+        creature.facing = state.facing;
+
+        if (state.moving) {
+            creature.sprite.anims.play(`creature-walk-${state.facing}`, true);
+        } else {
+            this.standStill(creature);
+        }
+
+        // Same lights as Player 1
+        this.scene.lightsOut = state.lightsOut;
+        this.scene.lightsFlicker = state.flicker;
+    }
+
+    // Follower: glide smoothly toward the last position (no jumping)
+    followTarget() {
+        if (!this.target) {
+            return;
+        }
+
+        const sprite = this.creatures[0].sprite;
+        const distance = Phaser.Math.Distance.Between(sprite.x, sprite.y, this.target.x, this.target.y);
+
+        // Very far (e.g. it jumped across the maze): just move it there
+        if (distance > 120) {
+            sprite.setPosition(this.target.x, this.target.y);
+            return;
+        }
+
+        sprite.x += (this.target.x - sprite.x) * 0.25;
+        sprite.y += (this.target.y - sprite.y) * 0.25;
     }
 
     // Walking animations (stand -> step -> stand -> other step), made once
@@ -420,6 +481,20 @@ export default class MazeCreatureSystem {
 
     // Call every frame: eyes, chasing and catching
     update() {
+        // Player 2's laptop: just follow Player 1's creature (Player 1 decides who gets caught)
+        if (!this.isLeader) {
+            if (this.isActive) {
+                this.followTarget();
+            }
+
+            this.creatures.forEach(creature => {
+                creature.sprite.setDepth(creature.sprite.y);
+                this.updateEyes(creature);
+            });
+
+            return;
+        }
+
         this.creatures.forEach(creature => {
             creature.sprite.setDepth(creature.sprite.y);
             this.updateEyes(creature);
@@ -446,12 +521,21 @@ export default class MazeCreatureSystem {
         );
 
         if (caught) {
-            this.catchPlayer(caught);
+            // Stop hunting straight away, then tell the server who was caught.
+            // The server tells both laptops, and both show the jump-scare + Game Over.
+            this.isActive = false;
+            this.isChasing = false;
+            this.blackoutTimer?.remove();
+            caught.walkTween?.stop();
+
+            const victim = this.closestPlayer(caught);
+            this.scene.mazeSync.caught(victim === this.scene.player1 ? 'player1' : 'player2');
         }
     }
 
-    // Caught: jump-scare (the body shows for a moment), then Game Over
-    catchPlayer(creature) {
+    // Caught: jump-scare (the body shows for a moment), then Game Over.
+    // victim = the player who was caught (Player 2's laptop gets it from Player 1)
+    catchPlayer(creature, victim = null) {
         this.isActive = false;
         this.isChasing = false;
         this.blackoutTimer?.remove();
@@ -469,7 +553,7 @@ export default class MazeCreatureSystem {
 
         // Jump-scare: the creature's body appears right BESIDE the caught player,
         // facing them, ABOVE the darkness
-        const player = this.closestPlayer(creature);
+        const player = victim || this.closestPlayer(creature);
         const fromLeft = creature.sprite.x < player.x;
 
         creature.facing = fromLeft ? 'right' : 'left';

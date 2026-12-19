@@ -1,9 +1,11 @@
+import MultiplayerSystem from '../systems/MultiplayerSystem';
 import Phaser from 'phaser';
 import DialogueSystem from '../systems/DialogueSystem';
 import MazeKeySystem from '../systems/MazeKeySystem';
 import MazePanelSystem from '../systems/MazePanelSystem';
 import MazeCreatureSystem from '../systems/MazeCreatureSystem';
 import MazeEndingSystem from '../systems/MazeEndingSystem';
+import MazeSyncSystem from '../systems/MazeSyncSystem';
 
 export default class MazeScene extends Phaser.Scene {
     constructor() {
@@ -94,9 +96,15 @@ export default class MazeScene extends Phaser.Scene {
         this.physics.add.collider(this.player1, this.walls);
         this.physics.add.collider(this.player2, this.walls);
 
-        // ---- Controls: arrows = Player 1, WASD = Player 2 ----
+        // ---- Controls: each laptop moves its own player (arrows or WASD) ----
         this.cursors = this.input.keyboard.createCursorKeys();
         this.wasd = this.input.keyboard.addKeys({ up: 'W', down: 'S', left: 'A', right: 'D' });
+
+        // ---- Multiplayer (same as the hallways): which player is on this laptop ----
+        this.playerRole = this.registry.get('playerRole');
+        this.localPlayer = this[this.playerRole];
+        this.remotePlayer = this[this.playerRole === 'player1' ? 'player2' : 'player1'];
+        this.multiplayerSystem = new MultiplayerSystem(this);
 
         // ---- Keep players and camera inside the map ----
         this.physics.world.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
@@ -108,7 +116,7 @@ export default class MazeScene extends Phaser.Scene {
         // Zoom 2 = every pixel exactly 2x2 on screen = crisp
         this.cameras.main.setZoom(2);
         this.cameras.main.roundPixels = true;
-        this.cameras.main.startFollow(this.player1, true);
+        this.cameras.main.startFollow(this.localPlayer, true);     // follow this laptop's player
 
         // Stop the browser blurring the game when it stretches it.
         // Put it back to normal when leaving the maze so other rooms don't change.
@@ -158,14 +166,19 @@ export default class MazeScene extends Phaser.Scene {
         this.panelSystem = new MazePanelSystem(this, this.panelObject, this.keySystem);
 
         // ---- Creature (starts deep in the maze, at the bottom spot) ----
+        // Only Player 1's laptop runs it; Player 2's laptop copies it
         const creatureSpot = this.puzzleStations.find(spot => spot.name === 'Puzzle4');
         this.creatureSystem = new MazeCreatureSystem(this, [{
             x: creatureSpot.x + creatureSpot.width / 2,
             y: creatureSpot.y + creatureSpot.height
-        }]);
+        }], this.playerRole === 'player1');
 
         // ---- Ending (the real-key player escapes in the elevator) ----
         this.endingSystem = new MazeEndingSystem(this);
+
+        // ---- Keeps the keys, panel, elevator, creature and Game Over the same on both laptops ----
+        // (the server decides, both laptops show it; same as the laboratory and the blood game)
+        this.mazeSync = new MazeSyncSystem(this);
 
         // When the real key is used, only that player may enter the elevator
         // (removed again when the maze closes, so a restart doesn't add it twice)
@@ -478,11 +491,11 @@ export default class MazeScene extends Phaser.Scene {
         }
     }
 
-    // Find what a player is standing next to (Player 1 is checked first)
+    // Find what this laptop's player is standing next to
     findNearbyInteraction() {
+        // Only this laptop's player: the other player uses Z on their own laptop
         const players = [
-            { sprite: this.player1, name: 'player1' },
-            { sprite: this.player2, name: 'player2' }
+            { sprite: this.localPlayer, name: this.playerRole }
         ];
 
         for (const p of players) {
@@ -582,9 +595,14 @@ export default class MazeScene extends Phaser.Scene {
         this.player2.anims.stop();
     }
 
-    update() {
+    update(time) {
         // Darkness + light around the players (every frame, also while fading in)
         this.drawDarkness();
+
+        // Player 1's laptop: send the creature, lights and real key to Player 2
+        if (!this.isCaught && !this.endingSystem.isPlaying) {
+            this.mazeSync.update(time);
+        }
 
         if (this.isEntering) {
             return;
@@ -623,8 +641,20 @@ export default class MazeScene extends Phaser.Scene {
             return;
         }
 
-        this.movePlayer(this.player1, this.cursors, 'player1');
-        this.movePlayer(this.player2, this.wasd, 'player2');
+        // Move only this laptop's player (arrows or WASD), same as the hallways
+        const speed = 100;
+        this.localPlayer.setVelocity(0);
+        for (const [direction, x, y] of [['left', -1, 0], ['right', 1, 0], ['up', 0, -1], ['down', 0, 1]]) {
+            if (this.cursors[direction].isDown || this.wasd[direction].isDown) {
+                this.localPlayer.setVelocity(x * speed, y * speed);
+                this.localPlayer.anims.play(this.playerRole + '-walk-' + direction, true);
+                break;
+            }
+        }
+        if (!this.localPlayer.body.velocity.length()) this.localPlayer.anims.stop();
+
+        // Send this player's position to the other laptop (and show theirs here)
+        this.multiplayerSystem.update(time);
 
         // Whoever is lower on the screen is drawn in front (feet position)
         this.player1.setDepth(this.player1.y + 20);
@@ -681,18 +711,21 @@ export default class MazeScene extends Phaser.Scene {
             }
 
             // Elevator: open it (only the survivor gets this option)
+            // (the server checks it, then opens it on both laptops)
             if (nearby.type === 'elevator') {
-                this.openElevator();
+                this.mazeSync.openElevator();
             }
 
             // Control panel: insert key
+            // (the server decides if it's the real key and tells both laptops)
             if (nearby.type === 'panel') {
-                this.panelSystem.insertKey(nearby.playerName);
+                this.mazeSync.insertKey();
             }
 
             // Key on the floor
+            // (the server checks it, then both laptops show it)
             if (nearby.type === 'key') {
-                this.keySystem.pickUp(nearby.key, nearby.playerName);
+                this.mazeSync.pickUp(nearby.key.id);
             }
         }
 
