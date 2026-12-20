@@ -1,0 +1,65 @@
+@import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+
+.navbar {
+    position: fixed;
+    top: 20px;
+    right: 25px;
+    z-index: 100;
+
+    display: flex;
+    align-items: center;
+    gap: 15px;
+
+    background: transparent;
+    font-family: 'VT323', monospace;
+}
+
+.nav-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 100px;
+    padding: 8px 18px;
+
+    background: rgba(15, 7, 7, 0.85);
+    border: 1px solid #79504a;
+
+    color: #c9ada0;
+    font-family: 'VT323', monospace;
+    font-size: 22px;
+    text-decoration: none;
+
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.nav-btn:hover {
+    background: rgba(110, 8, 8, 0.85);
+    border-color: #e53935;
+    color: #ffffff;
+}
+
+.nav-username {
+    position: relative;
+    color: #e0c8b8;
+    font-size: 24px;
+    text-shadow: 0 2px 4px #000;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.nav-username::after {
+    content: '';
+    position: absolute;
+    bottom: -4px;
+    left: 0;
+    width: 0;
+    height: 1px;
+    background: #e0c8b8;
+    transition: width 0.25s ease;
+}
+
+.nav-username:hover::after {
+    width: 100%;
+}

@@ -7,6 +7,8 @@ import SignInPage from "./pages/SigninPage";
 import Dashboard from "./pages/Dashboard";
 import { logout } from "./services/authService";
 import GamePage from "./pages/GamePage";
+import AllTeams from "./pages/AllTeams";
+import CreateTeam from "./pages/CreateTeam";
 
 function App() {
   function  getUserFromToken (){
@@ -37,6 +39,10 @@ function App() {
           element={user ? <Dashboard user={user} /> : <Navigate to="/sign-in" />}
         />
         <Route path="/game" element={<GamePage user={user} />} />
+        <Route path="/teams" element={ user ? <AllTeams user={user} /> : <Navigate to="/sign-in" /> } />
+<Route
+    path="/create-team"
+    element={ user ? <CreateTeam /> : <Navigate to="/sign-in" />}/>
       </Routes>
     </div>
   );

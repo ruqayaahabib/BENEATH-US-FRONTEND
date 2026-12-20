@@ -1,0 +1,147 @@
+
+.settings-modal {
+    width: 550px;
+    padding: 30px 35px;
+}
+
+/* Audio settings */
+
+.settings-group {
+    margin-bottom: 25px;
+}
+
+.settings-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 25px;
+    color: #d9b9a6;
+    margin-bottom: 12px;
+}
+
+/* Volume sliders */
+
+.settings-slider {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    height: 10px;
+    margin: 5px 0;
+    border: 1px solid #79504a;
+    border-radius: 0;
+    cursor: pointer;
+
+    background: linear-gradient(
+        to right,
+        #8a2929 0%,
+        #8a2929 var(--progress),
+        #281818 var(--progress),
+        #281818 100%
+    );
+}
+
+.settings-slider::-webkit-slider-thumb {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 16px;
+    height: 24px;
+    background: linear-gradient(
+        #a47769,
+        #5c3630
+    );
+    border: 1px solid #c9ada0;
+    border-radius: 0;
+    box-shadow: 0 2px 5px #000;
+    cursor: pointer;
+}
+
+.settings-slider::-moz-range-thumb {
+    width: 16px;
+    height: 24px;
+    background: linear-gradient(
+        #a47769,
+        #5c3630
+    );
+    border: 1px solid #c9ada0;
+    border-radius: 0;
+    cursor: pointer;
+}
+
+.settings-slider:hover::-webkit-slider-thumb {
+    background: #c9ada0;
+}
+
+/* Display */
+
+.settings-display {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 25px;
+    margin: 20px 0 30px;
+}
+
+/* Fullscreen toggle */
+
+.settings-toggle {
+    width: 85px;
+    height: 38px;
+    background: #211010;
+    border: 1px solid #79504a;
+    color: #a58a80;
+    font-family: inherit;
+    font-size: 24px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.settings-toggle.enabled {
+    background: #650d0d;
+    border-color: #b94b43;
+    color: #e0c8b8;
+}
+
+.settings-toggle:hover {
+    border-color: #c9ada0;
+}
+
+/* Reset button */
+
+.settings-footer {
+    border-top: 1px solid #79504a;
+    padding-top: 25px;
+    display: flex;
+    justify-content: center;
+}
+
+.settings-reset {
+    width: 100%;
+    padding: 10px 20px;
+    background: #210d0d;
+    border: 1px solid #79504a;
+    color: #d9b9a6;
+    font-family: inherit;
+    font-size: 24px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.settings-reset:hover {
+    background: #650d0d;
+    border-color: #c04b42;
+}
+
+.settings-reset:active {
+    background: #850d0d;
+}
+
+@media (max-width: 600px) {
+    .settings-modal {
+        padding: 25px 18px;
+    }
+
+    .settings-label,
+    .settings-display {
+        font-size: 21px;
+    }
+}
