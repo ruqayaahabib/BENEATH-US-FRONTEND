@@ -595,6 +595,45 @@ export default class MazeScene extends Phaser.Scene {
         this.player2.anims.stop();
     }
 
+    // The walkie-talkie voice (UNKNOWN), then the first time the players talk.
+    // Called on BOTH laptops when the server says someone used the walkie-talkie.
+    playRadio() {
+        this.stopPlayers();
+        this.interactionText.setVisible(false);
+
+        // One message at a time (same dialogue box as room 1)
+        this.dialogue.start([
+            'You made it this far. Well done.',
+            'Two keys are hidden deep in this maze. Each of you must find one.',
+            'Bring them to the panel by the elevator in the centre.',
+            'Something lives in the dark down here.',
+            'Every time the lights die, it gets closer. Don\'t let it reach you.'
+        ], 'UNKNOWN');
+
+        // The first time: the players talk after the voice is done
+        if (!this.playersHaveTalked) {
+            this.playersHaveTalked = true;
+
+            this.dialogueQueue.push(
+                {
+                    speaker: 'PLAYER 1',
+                    delay: 4000,         // players walk a bit first, then talk
+                    messages: [
+                        'That voice again... It\'s been watching us the whole time.',
+                        'This place is a maze... We\'ll never find both keys if we stay together.'
+                    ]
+                },
+                {
+                    speaker: 'PLAYER 2',
+                    messages: [
+                        'Then we split up. You take one side, I\'ll take the other.',
+                        'And if the lights go out... we keep moving.'
+                    ]
+                }
+            );
+        }
+    }
+
     update(time) {
         // Darkness + light around the players (every frame, also while fading in)
         this.drawDarkness();
@@ -672,42 +711,10 @@ export default class MazeScene extends Phaser.Scene {
         }
 
         if (nearby && pressedZ) {
-            // Walkie-talkie: rules
+            // Walkie-talkie: tell the server, so it plays on BOTH laptops at the same time
             if (nearby.type === 'radio') {
-                this.stopPlayers();
                 this.interactionText.setVisible(false);
-
-                // One message at a time (same dialogue box as room 1)
-                this.dialogue.start([
-                    'You made it this far. Well done.',
-                    'Two keys are hidden deep in this maze. Each of you must find one.',
-                    'Bring them to the panel by the elevator in the centre.',
-                    'Something lives in the dark down here.',
-                    'Every time the lights die, it gets closer. Don\'t let it reach you.'
-                ], 'UNKNOWN');
-
-                // The first time: the players talk after the voice is done
-                if (!this.playersHaveTalked) {
-                    this.playersHaveTalked = true;
-
-                    this.dialogueQueue.push(
-                        {
-                            speaker: 'PLAYER 1',
-                            delay: 4000,         // players walk a bit first, then talk
-                            messages: [
-                                'That voice again... It\'s been watching us the whole time.',
-                                'This place is a maze... We\'ll never find both keys if we stay together.'
-                            ]
-                        },
-                        {
-                            speaker: 'PLAYER 2',
-                            messages: [
-                                'Then we split up. You take one side, I\'ll take the other.',
-                                'And if the lights go out... we keep moving.'
-                            ]
-                        }
-                    );
-                }
+                this.mazeSync.useRadio();
             }
 
             // Elevator: open it (only the survivor gets this option)
