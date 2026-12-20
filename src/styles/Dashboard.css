@@ -1,0 +1,617 @@
+@import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+
+.dashboard {
+    width: 100%;
+    min-height: 100dvh;
+    padding: 75px 30px 40px;
+    font-family: 'VT323', monospace;
+    color: #d9b9a6;
+    direction: ltr;
+
+    background:
+        radial-gradient(
+            ellipse at top,
+            rgba(100, 20, 20, 0.25),
+            transparent 65%
+        ),
+        repeating-linear-gradient(
+            0deg,
+            transparent 0px,
+            transparent 3px,
+            rgba(0, 0, 0, 0.12) 4px
+        ),
+        #100909;
+}
+
+.dashboard,
+.dashboard * {
+    box-sizing: border-box;
+}
+
+/* Main Menu */
+
+.dashboard-back {
+    position: absolute;
+    top: 25px;
+    left: 30px;
+    color: #c9ada0;
+    font-size: 24px;
+    text-decoration: none;
+    transition: transform 0.2s ease;
+}
+
+.dashboard-back:hover {
+    transform: translateX(-4px);
+}
+
+/* Loading */
+
+.dashboard-loading {
+    text-align: center;
+    font-size: 26px;
+    color: #a58a80;
+    margin-top: 50px;
+}
+
+/* Container */
+
+.dashboard-container {
+    width: 100%;
+    max-width: 850px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.dashboard-title {
+    text-align: center;
+    font-size: 48px;
+    font-weight: normal;
+    letter-spacing: 4px;
+    margin: 0 0 5px;
+    text-shadow: 3px 3px #4d0c0c;
+}
+
+/* Panels */
+
+.dashboard-panel {
+    padding: 25px;
+    border: 2px solid #79504a;
+    outline: 1px solid #4b302b;
+    outline-offset: -6px;
+
+    background: linear-gradient(
+        145deg,
+        #211111,
+        #120909
+    );
+
+    box-shadow:
+        inset 0 0 25px #080404,
+        0 5px 20px rgba(0, 0, 0, 0.4);
+}
+
+.dashboard-section-title {
+    margin: 0 0 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #79504a;
+    font-size: 28px;
+    font-weight: normal;
+    letter-spacing: 2px;
+}
+
+/* Player Account */
+
+.player-account {
+    display: flex;
+    align-items: center;
+    gap: 25px;
+}
+
+.player-avatar {
+    width: 110px;
+    height: 110px;
+    flex-shrink: 0;
+    padding: 4px;
+    border: 1px solid #79504a;
+    background: #100909;
+}
+
+.player-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.player-info {
+    min-width: 0;
+}
+
+.player-info h2 {
+    font-size: 36px;
+    font-weight: normal;
+    margin: 0 0 5px;
+    letter-spacing: 2px;
+    overflow-wrap: anywhere;
+}
+
+.player-info p {
+    font-size: 21px;
+    color: #a58a80;
+    margin: 4px 0;
+}
+
+/* My Team */
+
+.dashboard-team {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.team-details {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+}
+
+.team-info {
+    min-width: 0;
+}
+
+.team-info h3 {
+    font-size: 28px;
+    font-weight: normal;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.dashboard-team-count {
+    font-size: 23px;
+    color: #c9ada0;
+    white-space: nowrap;
+}
+
+/* Team Members */
+
+.dashboard-members {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px;
+}
+
+.dashboard-member {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    text-align: left;
+
+    gap: 18px;
+    padding: 18px;
+    min-height: 120px;
+
+    background: #100909;
+    border: 1px solid #4b302b;
+}
+
+/* Team Member Avatar */
+
+.team-member-avatar {
+    width: 85px;
+    height: 85px;
+    flex-shrink: 0;
+
+    padding: 4px;
+    border: 1px solid #79504a;
+    background: #190b0b;
+}
+
+.team-member-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+
+/* Team Member Information */
+
+.team-member-info {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.team-member-info h3 {
+    font-size: 28px;
+    font-weight: normal;
+    color: #d9b9a6;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.team-member-info p {
+    font-size: 18px;
+    color: #a58a80;
+    margin: 0;
+    letter-spacing: 1px;
+}
+
+.team-member-info span {
+    font-size: 17px;
+    color: #a58a80;
+}
+
+/* Empty Player Slot */
+
+.empty-player-avatar {
+    width: 85px;
+    height: 85px;
+    flex-shrink: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    font-size: 50px;
+    color: #79504a;
+
+    background: #190b0b;
+    border: 1px dashed #79504a;
+}
+
+/* Waiting Message */
+
+.dashboard-waiting {
+    text-align: center;
+    color: #a58a80;
+    font-size: 21px;
+    margin: 0;
+}
+
+/* No Team */
+
+.dashboard-empty {
+    text-align: center;
+    padding: 5px 0;
+}
+
+.dashboard-empty h3 {
+    font-size: 28px;
+    font-weight: normal;
+    letter-spacing: 2px;
+    margin: 0 0 10px;
+}
+
+.dashboard-empty p {
+    font-size: 22px;
+    color: #a58a80;
+    margin: 0 0 20px;
+}
+
+/* Buttons */
+
+.dashboard-actions {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+}
+
+.dashboard-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 10px 25px;
+
+    background: #210d0d;
+    border: 1px solid #79504a;
+    border-radius: 0;
+
+    color: #d9b9a6;
+    text-decoration: none;
+    font-family: inherit;
+    font-size: 24px;
+
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.dashboard-actions .dashboard-btn {
+    flex: 1;
+}
+
+.dashboard-btn:hover:not(:disabled) {
+    background: #650d0d;
+    border-color: #c04b42;
+    color: #fff;
+}
+
+.dashboard-btn:active:not(:disabled) {
+    background: #850d0d;
+}
+
+.dashboard-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.dashboard-danger-btn {
+    background: #300d0d;
+    color: #d68b80;
+    border-color: #854039;
+}
+
+/* Game Progress */
+
+.progress-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 15px;
+}
+
+.progress-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+
+    gap: 8px;
+    padding: 18px 10px;
+
+    background: #100909;
+    border: 1px solid #4b302b;
+
+    color: #a58a80;
+    font-size: 22px;
+}
+
+.stat-number {
+    font-size: 44px;
+    color: #bd6b5b;
+}
+
+/* Popup Overlay */
+
+.dashboard-popup-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 20px;
+    background: rgba(0, 0, 0, 0.8);
+}
+
+/* Popup */
+
+.dashboard-popup {
+    position: relative;
+    width: 100%;
+    max-width: 480px;
+    max-height: 90dvh;
+    overflow-y: auto;
+    padding: 35px;
+
+    background: linear-gradient(
+        145deg,
+        #211111,
+        #120909
+    );
+
+    border: 2px solid #79504a;
+    outline: 1px solid #4b302b;
+    outline-offset: -6px;
+
+    box-shadow: 0 8px 40px rgba(0, 0, 0, 0.7);
+}
+
+.dashboard-popup-title {
+    text-align: center;
+    font-size: 36px;
+    font-weight: normal;
+    letter-spacing: 3px;
+
+    margin: 0 0 25px;
+    padding-bottom: 18px;
+
+    border-bottom: 1px solid #79504a;
+    text-shadow: 3px 3px #4d0c0c;
+}
+
+.dashboard-popup-close {
+    position: absolute;
+    top: 10px;
+    right: 15px;
+
+    background: none;
+    border: none;
+
+    font-family: inherit;
+    font-size: 32px;
+    color: #c9ada0;
+    cursor: pointer;
+}
+
+.dashboard-popup-close:hover:not(:disabled) {
+    color: #b94b43;
+}
+
+.dashboard-popup-close:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* Popup Form */
+
+.dashboard-popup-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.dashboard-popup-form label {
+    font-size: 24px;
+    color: #c9ada0;
+}
+
+.dashboard-popup-form input,
+.dashboard-popup-form textarea {
+    width: 100%;
+    padding: 12px;
+
+    background: #090606;
+    border: 1px solid #79504a;
+    border-radius: 0;
+    outline: none;
+
+    color: #d9b9a6;
+    font-family: inherit;
+    font-size: 23px;
+}
+
+.dashboard-popup-form textarea {
+    resize: vertical;
+    min-height: 100px;
+}
+
+.dashboard-popup-form input:focus,
+.dashboard-popup-form textarea:focus {
+    border-color: #b94b43;
+}
+
+.dashboard-popup-form .dashboard-actions {
+    margin-top: 15px;
+}
+
+/* Popup Messages */
+
+.dashboard-popup-message {
+    font-size: 24px;
+    text-align: center;
+    line-height: 1.4;
+    color: #c9ada0;
+    margin: 0 0 25px;
+}
+
+.dashboard-popup-error {
+    padding: 12px;
+    margin: 0 0 20px;
+
+    background: #300d0d;
+    border: 1px solid #79504a;
+
+    font-size: 21px;
+    color: #e07870;
+    text-align: center;
+}
+
+/* Responsive */
+
+@media (max-width: 600px) {
+
+    .dashboard {
+        padding: 100px 15px 25px;
+    }
+
+    .dashboard-back {
+        left: 20px;
+        font-size: 21px;
+    }
+
+    .dashboard-title {
+        font-size: 36px;
+    }
+
+    .dashboard-panel {
+        padding: 20px;
+    }
+
+    .player-avatar {
+        width: 85px;
+        height: 85px;
+    }
+
+    .player-account {
+        gap: 15px;
+    }
+
+    .player-info h2 {
+        font-size: 28px;
+    }
+
+    .player-info p {
+        font-size: 18px;
+    }
+
+    .team-info h3 {
+        font-size: 25px;
+    }
+
+    .dashboard-team-count {
+        font-size: 19px;
+    }
+
+    .dashboard-members {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .dashboard-member {
+        padding: 12px;
+        gap: 15px;
+        min-height: 100px;
+    }
+
+    .team-member-avatar,
+    .empty-player-avatar {
+        width: 70px;
+        height: 70px;
+    }
+
+    .team-member-info h3 {
+        font-size: 25px;
+    }
+
+    .team-member-info p {
+        font-size: 17px;
+    }
+
+    .dashboard-btn {
+        font-size: 20px;
+        padding: 10px 15px;
+    }
+
+    .dashboard-actions {
+        gap: 10px;
+    }
+
+    .progress-stats {
+        gap: 8px;
+    }
+
+    .progress-stat {
+        font-size: 17px;
+        padding: 15px 5px;
+    }
+
+    .stat-number {
+        font-size: 36px;
+    }
+
+    .dashboard-popup {
+        padding: 25px;
+    }
+
+    .dashboard-popup-title {
+        font-size: 30px;
+    }
+}

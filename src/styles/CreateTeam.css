@@ -1,0 +1,245 @@
+@import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+
+.create-team-page {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    padding: 90px 20px 40px;
+    overflow-y: auto;
+
+    background: #090606;
+    color: #c9ada0;
+    font-family: 'VT323', monospace;
+}
+
+/* Main Menu */
+
+.create-team-back {
+    position: absolute;
+    top: 25px;
+    left: 30px;
+
+    color: #c9ada0;
+    font-size: 24px;
+    text-decoration: none;
+    transition: transform 0.2s ease;
+}
+
+.create-team-back:hover {
+    transform: translateX(-4px);
+}
+
+/* Panel */
+
+.create-team-panel {
+    width: 100%;
+    max-width: 480px;
+    padding: 35px;
+
+    background: #190b0b;
+    border: 2px solid #79504a;
+    outline: 1px solid #4b302b;
+    outline-offset: -6px;
+
+    box-shadow: inset 0 0 25px #080404;
+}
+
+/* Header */
+
+.create-team-header {
+    text-align: center;
+    padding-bottom: 22px;
+    margin-bottom: 25px;
+    border-bottom: 1px solid #79504a;
+}
+
+.create-team-header h1 {
+    font-size: 46px;
+    font-weight: normal;
+    letter-spacing: 3px;
+    margin: 0 0 10px;
+    text-shadow: 3px 3px #4d0c0c;
+}
+
+.create-team-header p {
+    font-size: 21px;
+    color: #a58a80;
+    margin: 0;
+}
+
+/* Form */
+
+.create-team-form {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.create-team-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.create-team-field label {
+    font-size: 24px;
+    color: #c9ada0;
+}
+
+.create-team-field input,
+.create-team-field textarea {
+    width: 100%;
+    padding: 12px;
+
+    background: #090606;
+    border: 1px solid #79504a;
+    border-radius: 0;
+    outline: none;
+
+    color: #c9ada0;
+    font-family: inherit;
+    font-size: 22px;
+
+    transition: border-color 0.2s ease;
+}
+
+.create-team-field input {
+    height: 46px;
+}
+
+.create-team-field textarea {
+    min-height: 110px;
+    resize: vertical;
+}
+
+.create-team-field input::placeholder,
+.create-team-field textarea::placeholder {
+    color: #806762;
+}
+
+.create-team-field input:focus,
+.create-team-field textarea:focus {
+    border-color: #b94b43;
+}
+
+/* Team Capacity */
+
+.create-team-capacity {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    padding: 14px 0;
+    border-top: 1px solid #4b302b;
+    border-bottom: 1px solid #4b302b;
+
+    font-size: 22px;
+    color: #a58a80;
+}
+
+.create-team-capacity span:last-child {
+    color: #c9ada0;
+}
+
+/* Create Button */
+
+.create-team-submit {
+    width: 100%;
+    height: 48px;
+
+    background: #350e0e;
+    border: 1px solid #79504a;
+    border-radius: 0;
+
+    color: #c9ada0;
+    font-family: inherit;
+    font-size: 27px;
+
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.create-team-submit:hover:not(:disabled) {
+    background: #650d0d;
+    border-color: #b94b43;
+    color: #fff;
+}
+
+.create-team-submit:active:not(:disabled) {
+    transform: scale(0.98);
+}
+
+.create-team-submit:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* Footer */
+
+.create-team-footer {
+    text-align: center;
+    margin-top: 25px;
+    padding-top: 20px;
+    border-top: 1px solid #4b302b;
+}
+
+.create-team-footer p {
+    margin: 0 0 8px;
+    color: #a58a80;
+    font-size: 20px;
+}
+
+.create-team-footer a {
+    color: #c9ada0;
+    font-size: 23px;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.create-team-footer a:hover {
+    color: #b94b43;
+}
+
+/* Error Message */
+
+.create-team-error {
+    padding: 12px;
+    margin: 0 0 20px;
+
+    background: #300d0d;
+    border: 1px solid #79504a;
+
+    color: #e07870;
+    font-size: 21px;
+    text-align: center;
+}
+
+/* Responsive */
+
+@media (max-width: 500px) {
+    .create-team-panel {
+        padding: 25px;
+    }
+
+    .create-team-header h1 {
+        font-size: 38px;
+    }
+
+    .create-team-back {
+        top: 20px;
+        left: 20px;
+        font-size: 20px;
+    }
+}
+
+@media (max-height: 850px) {
+    .create-team-page {
+        align-items: flex-start;
+    }
+}

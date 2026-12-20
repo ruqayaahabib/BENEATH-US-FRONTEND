@@ -1,0 +1,250 @@
+@import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+
+
+.auth-page {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    padding: 75px 20px 30px;
+    overflow-y: auto;
+
+    background: radial-gradient(
+    ellipse at center,
+    #350e0e 0%,
+    #190b0b 45%,
+    #090606 85%
+);
+
+    font-family: 'VT323', monospace;
+    color: #d9b9a6;
+}
+/* .auth-page {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    padding: 75px 20px 30px;
+    overflow-y: auto;
+
+    background-image:
+        linear-gradient(
+            rgba(0, 0, 0, 0.35),
+            rgba(0, 0, 0, 0.45)
+        ),
+        url('../assets/auth-background.png');
+
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+
+    font-family: 'VT323', monospace;
+    color: #d9b9a6;
+} */
+
+/* Main Menu */
+
+.auth-back {
+    position: absolute;
+    top: 25px;
+    left: 30px;
+
+    font-size: 24px;
+    color: #c9ada0;
+    text-decoration: none;
+
+    transition: transform 0.2s ease;
+}
+
+.auth-back:hover {
+    transform: translateX(-4px);
+}
+
+/* Form Panel */
+
+.auth-panel {
+    width: 100%;
+    max-width: 420px;
+    padding: 35px;
+
+    background: rgba(18, 9, 9, 0.96);
+
+    border: 2px solid #79504a;
+    outline: 1px solid #4b302b;
+    outline-offset: -6px;
+
+    box-shadow:
+        inset 0 0 25px #080404,
+        0 8px 40px rgba(0, 0, 0, 0.7);
+}
+
+/* Title */
+
+.auth-title {
+    text-align: center;
+    font-size: 48px;
+    font-weight: normal;
+    letter-spacing: 4px;
+
+    margin: 0 0 30px;
+    padding-bottom: 20px;
+
+    border-bottom: 1px solid #79504a;
+
+    text-shadow: 3px 3px #4d0c0c;
+}
+
+/* Form */
+
+.auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.auth-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.auth-field label {
+    font-size: 24px;
+    color: #c9ada0;
+}
+
+.auth-field input {
+    width: 100%;
+    height: 45px;
+    padding: 10px 12px;
+
+    background: #090606;
+    border: 1px solid #79504a;
+    border-radius: 0;
+
+    font-family: inherit;
+    font-size: 24px;
+    color: #d9b9a6;
+
+    outline: none;
+    transition: all 0.2s ease;
+}
+
+.auth-field input:focus {
+    border-color: #b94b43;
+    box-shadow: 0 0 8px rgba(185, 75, 67, 0.2);
+}
+
+/* Submit Button */
+
+.auth-btn {
+    width: 100%;
+    height: 48px;
+    margin-top: 10px;
+
+    background: #350e0e;
+    border: 1px solid #79504a;
+    border-radius: 0;
+
+    font-family: inherit;
+    font-size: 28px;
+    color: #d9b9a6;
+
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.auth-btn:hover:not(:disabled) {
+    background: #650d0d;
+    border-color: #b94b43;
+    color: #ffffff;
+}
+
+.auth-btn:active:not(:disabled) {
+    transform: scale(0.98);
+}
+
+.auth-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* Footer */
+
+.auth-footer {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+
+    margin-top: 25px;
+    padding-top: 20px;
+
+    border-top: 1px solid #4b302b;
+
+    font-size: 20px;
+    color: #a58a80;
+}
+
+.auth-footer a {
+    color: #d9b9a6;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.auth-footer a:hover {
+    color: #b94b43;
+}
+
+/* Error Message */
+
+.auth-error {
+    padding: 10px;
+    margin: 0 0 20px;
+
+    background: #300d0d;
+    border: 1px solid #79504a;
+
+    color: #e07870;
+    font-size: 20px;
+    text-align: center;
+}
+
+/* Responsive */
+
+@media (max-width: 500px) {
+    .auth-panel {
+        padding: 25px;
+    }
+
+    .auth-title {
+        font-size: 38px;
+    }
+
+    .auth-back {
+        top: 20px;
+        left: 20px;
+        font-size: 20px;
+    }
+
+    .auth-footer {
+        font-size: 18px;
+    }
+}
+
+@media (max-height: 750px) {
+    .auth-page {
+        align-items: flex-start;
+    }
+}
