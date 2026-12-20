@@ -576,9 +576,15 @@ export default class MazeCreatureSystem {
         scene.cameras.main.flash(200, 120, 0, 0);
         scene.cameras.main.shake(500, 0.015);
 
-        // The maze's own Game Over screen (with try again)
+        // The maze's own Game Over screen (with try again).
+        // The caught player sees "IT FOUND YOU", the other player sees who was caught.
+        const victimNumber = player === scene.player1 ? 1 : 2;
+        const message = player === scene.localPlayer
+            ? 'IT FOUND YOU IN THE DARK.'
+            : `PLAYER ${victimNumber} WAS FOUND IN THE DARK.`;
+
         scene.time.delayedCall(700, () => {
-            scene.endingSystem.showGameOver('IT FOUND YOU IN THE DARK.');
+            scene.endingSystem.showGameOver(message);
         });
     }
 }

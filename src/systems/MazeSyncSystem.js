@@ -12,6 +12,9 @@ export default class MazeSyncSystem {
         const startState = scene.registry.get('session')?.maze;
         this.attempt = startState?.attempt ?? 0;
 
+        // How many times the walkie-talkie was used (so it only plays once per use)
+        this.radioSeen = startState?.radio ?? 0;
+
         // New state from the server
         this.applyState = state => this.apply(state?.maze);
         this.onRole = data => this.apply(data?.session?.maze);
@@ -65,6 +68,17 @@ export default class MazeSyncSystem {
         socket.emit('maze:retry');
     }
 
+    // Someone used the walkie-talkie: the server tells both laptops
+    useRadio() {
+        // Pressing Z twice quickly should only play it once
+        if (this.radioPending) {
+            return;
+        }
+
+        this.radioPending = true;
+        socket.emit('maze:radio');
+    }
+
     // Player 1's laptop: send the creature and the lights (about 12 times a second)
     update(time) {
         if (!this.isLeader || !socket.connected || time - this.lastStream < 80) {
@@ -109,6 +123,16 @@ export default class MazeSyncSystem {
                 }
             }
         });
+
+        // Someone used the walkie-talkie: play it here too (same time on both laptops)
+        if ((maze.radio ?? 0) > this.radioSeen) {
+            this.radioSeen = maze.radio;
+            this.radioPending = false;
+
+            if (!scene.isCaught && !scene.endingSystem.isPlaying) {
+                scene.playRadio();
+            }
+        }
 
         // The survivor opened the elevator
         if (maze.elevatorOpen && !scene.elevatorOpen) {
