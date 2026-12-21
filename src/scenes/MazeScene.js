@@ -17,7 +17,7 @@ export default class MazeScene extends Phaser.Scene {
         const audioAssets = {
             mazeAmbience: '/assets/audio/ambience/graveyard-ambience.mp3',
             footsteps: '/assets/audio/sfx/footsteps.wav',
-            metalEcho: '/assets/audio/sfx/metal-echo.mp3',
+            metalEcho: '/assets/audio/sfx/metal-echo.wav',
             heartbeat: '/assets/audio/sfx/heartbeat.mp3',
             doorOpenSound: '/assets/audio/sfx/door-open.wav',
             puzzleCorrect: '/assets/audio/sfx/puzzle-correct.wav',
