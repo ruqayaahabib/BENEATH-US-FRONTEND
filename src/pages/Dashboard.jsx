@@ -6,6 +6,7 @@ import maleAvatar from '../assets/characters/male-avatar.png'
 import femaleAvatar from '../assets/characters/female-avatar.png'
 
 import '../styles/Dashboard.css'
+import api from '../services/api'
 
 function Dashboard({ user, progress }) {
 
@@ -15,6 +16,7 @@ function Dashboard({ user, progress }) {
   const [popup, setPopup] = useState(null)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [gameProgress, setGameProgress] = useState(null)
 
   const [formData, setFormData] = useState({
     name: '',
@@ -52,6 +54,34 @@ function Dashboard({ user, progress }) {
     }
 
   }, [user])
+
+
+  useEffect(() => {
+    let cancelled = false
+
+    setGameProgress(null)
+
+    if (!user || !currentTeam?._id) return
+
+    async function fetchProgress() {
+      try {
+        const response = await api.get('/teams/my-team/progress')
+
+        if (!cancelled) {
+          setGameProgress(response.data)
+        }
+      } catch (err) {
+        console.error('Unable to load game progress:', err)
+      }
+    }
+
+    fetchProgress()
+
+    return () => {
+      cancelled = true
+    }
+
+  }, [user, currentTeam?._id])
 
   if (!user) {
     return null
@@ -452,22 +482,27 @@ function Dashboard({ user, progress }) {
 
             <div className="progress-stat">
               <span className="stat-number">
-                {progress?.roomsCleared ?? '--'}
+                {gameProgress ? `${gameProgress.roomsCleared}/${gameProgress.totalRooms}` : '--'}
               </span>
+
               <span>Rooms Cleared</span>
             </div>
 
             <div className="progress-stat">
               <span className="stat-number">
-                {progress?.currentGame ?? '--'}
+                {gameProgress?.currentLevel
+                  ? String(gameProgress.currentLevel).padStart(2, '0')
+                  : '--'}
               </span>
-              <span>Current Game</span>
+
+              <span>Current Level</span>
             </div>
 
             <div className="progress-stat">
               <span className="stat-number">
-                {progress?.escapes ?? '--'}
+                {gameProgress?.escapes ?? '--'}
               </span>
+
               <span>Escapes</span>
             </div>
 
