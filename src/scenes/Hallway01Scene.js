@@ -8,6 +8,30 @@ export default class Hallway01Scene extends Phaser.Scene {
     }
 
     preload() {
+        // Hallway audio
+        this.load.audio(
+            'hallwayAmbience',
+            '/assets/audio/ambience/hallway-ambience.mp3'
+        );
+
+        if (!this.cache.audio.exists('footsteps')) {
+            this.load.audio(
+                'footsteps',
+                '/assets/audio/sfx/footsteps.wav'
+            );
+        }
+
+        if (!this.cache.audio.exists('doorOpenSound')) {
+            this.load.audio(
+                'doorOpenSound',
+                '/assets/audio/sfx/door-open.wav'
+            );
+        }
+
+        this.load.audio(
+            'metalEcho',
+            '/assets/audio/sfx/metal-echo.wav'
+        );
         // Hallway background
         this.load.image(
             'hallway01',
@@ -52,6 +76,42 @@ export default class Hallway01Scene extends Phaser.Scene {
         this.isTransitioning = false;
         this.exitZone = null;
         this.hallwayDialogue = null;
+        // Background ambience
+        this.hallwayAmbience = this.sound.add('hallwayAmbience', {
+            loop: true,
+            volume: 0.15
+        });
+
+        this.hallwayAmbience.play();
+
+        // Footsteps
+        this.footsteps = this.sound.add('footsteps', {
+            loop: true,
+            volume: 0.2
+        });
+
+        // Door sound
+        this.doorSound = this.sound.add('doorOpenSound', {
+            volume: 0.25
+        });
+
+        this.doorSoundPlayed = false;
+
+        // Distant metallic sound
+        this.metalEcho = this.sound.add('metalEcho', {
+            volume: 0.1
+        });
+
+        this.nextMetalEcho = this.time.now +
+            Phaser.Math.Between(8000, 18000);
+
+        // Audio cleanup
+        this.events.once('shutdown', () => {
+            this.hallwayAmbience.destroy();
+            this.footsteps.destroy();
+            this.doorSound.destroy();
+            this.metalEcho.destroy();
+        });
 
         // Load Tiled map data
         const tiledMap = this.make.tilemap({
@@ -191,19 +251,48 @@ export default class Hallway01Scene extends Phaser.Scene {
 
     update(time) {
         if (this.isEntering || this.isTransitioning) {
+            if (this.footsteps.isPlaying) {
+                this.footsteps.stop();
+            }
+
+            if (this.isTransitioning && !this.doorSoundPlayed) {
+                this.doorSoundPlayed = true;
+                this.metalEcho.stop();
+                this.doorSound.play();
+            }
+
             return;
         }
 
-        const speed=100;
+        const speed = 100;
         this.localPlayer.setVelocity(0);
-        for (const [direction,x,y] of [['left',-1,0],['right',1,0],['up',0,-1],['down',0,1]]) {
+        for (const [direction, x, y] of [['left', -1, 0], ['right', 1, 0], ['up', 0, -1], ['down', 0, 1]]) {
             if (this.cursors[direction].isDown || this.wasd[direction].isDown) {
-                this.localPlayer.setVelocity(x*speed,y*speed);
-                this.localPlayer.anims.play(this.playerRole+'-walk-'+direction,true);
+                this.localPlayer.setVelocity(x * speed, y * speed);
+                this.localPlayer.anims.play(this.playerRole + '-walk-' + direction, true);
                 break;
             }
         }
         if (!this.localPlayer.body.velocity.length()) this.localPlayer.anims.stop();
+        // Footstep audio
+        const isMoving =
+            this.localPlayer.body.velocity.length() > 0;
+
+        if (isMoving && !this.footsteps.isPlaying) {
+            this.footsteps.play();
+        } else if (!isMoving && this.footsteps.isPlaying) {
+            this.footsteps.stop();
+        }
+
+        // Random environmental sounds
+        if (time >= this.nextMetalEcho) {
+            if (!this.metalEcho.isPlaying) {
+                this.metalEcho.play();
+            }
+
+            this.nextMetalEcho = time +
+                Phaser.Math.Between(8000, 18000);
+        }
 
         this.multiplayerSystem.update(time);
         // Follow Player 1 horizontally
@@ -272,7 +361,7 @@ export default class Hallway01Scene extends Phaser.Scene {
             return;
         }
 
-        this.multiplayerSystem.setReady(this.physics.overlap(this.localPlayer,this.exitZone));
+        this.multiplayerSystem.setReady(this.physics.overlap(this.localPlayer, this.exitZone));
     }
 
     // Transition to Room 2
