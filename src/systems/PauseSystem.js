@@ -41,7 +41,7 @@ export default class PauseSystem {
 
             this.scene.scene.pause();
 
-        } 
+        }
         else if (this.pausedBySystem) {
             this.pausedBySystem = false;
             this.scene.scene.resume();

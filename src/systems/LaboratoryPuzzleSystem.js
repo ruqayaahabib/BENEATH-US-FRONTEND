@@ -30,12 +30,43 @@ export default class LaboratoryPuzzleSystem {
         this.isComplete = false
         this.isSolved = false
 
-        this.pending=false;
-        this.applyState = state => { if (!state) return; this.currentReaction=state.reaction||0; this.revealedLetters=this.reactions.slice(0,this.currentReaction).map(r=>r.letter); this.isComplete=this.currentReaction===5; this.isSolved=!!state.laboratory; scene.analyzerUI?.render(); };
-        this.applyState(scene.registry.get('session'));
-        this.onRole=a=>this.applyState(a.session);
-        socket.on('game:state',this.applyState);socket.on('game:role-assigned',this.onRole);
-        scene.events.once('shutdown',()=>{socket.off('game:state',this.applyState);socket.off('game:role-assigned',this.onRole);});
+        this.pending = false;
+        this.applyState = (state, playSound = true) => {
+            if (!state) return;
+
+            const previousReaction = this.currentReaction;
+            const previouslySolved = this.isSolved;
+
+            this.currentReaction = state.reaction || 0;
+
+            this.revealedLetters = this.reactions
+                .slice(0, this.currentReaction)
+                .map(r => r.letter);
+
+            this.isComplete = this.currentReaction === 5;
+            this.isSolved = !!state.laboratory;
+
+            // Correct reaction sound
+            if (playSound && this.currentReaction > previousReaction) {
+                scene.sound.play('puzzleCorrect', {
+                    volume: 0.25
+                });
+            }
+
+            // Door unlocking sound
+            if (playSound && !previouslySolved && this.isSolved) {
+                scene.sound.play('doorOpenSound', {
+                    volume: 0.25
+                });
+            }
+
+            scene.analyzerUI?.render();
+        };
+        this.applyState(scene.registry.get('session'), false);
+
+        this.onRole = a => this.applyState(a.session, false);
+        socket.on('game:state', this.applyState); socket.on('game:role-assigned', this.onRole);
+        scene.events.once('shutdown', () => { socket.off('game:state', this.applyState); socket.off('game:role-assigned', this.onRole); });
     }
 
     // Get current reaction
@@ -56,7 +87,7 @@ export default class LaboratoryPuzzleSystem {
             return true
         }
 
-        if (this.selectedCompounds.length >= 2){
+        if (this.selectedCompounds.length >= 2) {
             return false
         }
         this.selectedCompounds.push(compoundId)
@@ -70,11 +101,11 @@ export default class LaboratoryPuzzleSystem {
 
     // Analyze selected compounds
     async analyze() {
-        if(this.pending||this.selectedCompounds.length!==2)return {success:false,message:'SELECT TWO COMPOUNDS'};
-        this.pending=true;
-        try {const result=await socket.timeout(5000).emitWithAck('lab:reaction',{index:this.currentReaction,ids:[...this.selectedCompounds]});this.clearSelection();return result;}catch{return {success:false,message:'CONNECTION ERROR'};}finally{this.pending=false;}
+        if (this.pending || this.selectedCompounds.length !== 2) return { success: false, message: 'SELECT TWO COMPOUNDS' };
+        this.pending = true;
+        try { const result = await socket.timeout(5000).emitWithAck('lab:reaction', { index: this.currentReaction, ids: [...this.selectedCompounds] }); this.clearSelection(); return result; } catch { return { success: false, message: 'CONNECTION ERROR' }; } finally { this.pending = false; }
     }
 
     // Validate terminal password
-    async validatePassword(password){try{return await socket.timeout(5000).emitWithAck('lab:password',password);}catch{return {success:false};}}
+    async validatePassword(password) { try { return await socket.timeout(5000).emitWithAck('lab:password', password); } catch { return { success: false }; } }
 }

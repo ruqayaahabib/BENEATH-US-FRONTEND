@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { Navigate, Route, Routes } from "react-router";
-import Navbar from "./components/Navbar";
+import { Navigate, Route, Routes, useLocation } from "react-router";import Navbar from "./components/Navbar";
 import SignupPage from "./pages/SignupPage";
 import Homepage from "./pages/Homepage";
 import SignInPage from "./pages/SigninPage";
@@ -9,9 +8,40 @@ import { logout } from "./services/authService";
 import GamePage from "./pages/GamePage";
 import AllTeams from "./pages/AllTeams";
 import CreateTeam from "./pages/CreateTeam";
+import AudioSystem from "./systems/AudioSystem";
 
 function App() {
   function  getUserFromToken (){
+    const location = useLocation();
+
+useEffect(() => {
+    if (location.pathname === "/game") {
+        AudioSystem.stopMenuMusic();
+        return;
+    }
+
+    AudioSystem.playMenuMusic();
+
+    function handleInteraction() {
+        AudioSystem.playMenuMusic();
+    }
+
+    function handleClick(event) {
+        if (event.target.closest("button, a")) {
+            AudioSystem.playButtonClick();
+        }
+    }
+
+    document.addEventListener("pointerdown", handleInteraction);
+    document.addEventListener("keydown", handleInteraction);
+    document.addEventListener("click", handleClick, true);
+
+    return () => {
+        document.removeEventListener("pointerdown", handleInteraction);
+        document.removeEventListener("keydown", handleInteraction);
+        document.removeEventListener("click", handleClick, true);
+    };
+}, [location.pathname]);
     const token = localStorage.getItem("token");
 
     if (!token) return null;

@@ -12,13 +12,22 @@ export default class BloodRoomBScene extends Phaser.Scene {
         super('BloodRoomBScene');
     }
 
-
-    // ========================================
-    // PRELOAD
-    // ========================================
-
     preload() {
 
+        const audioAssets = {
+            bloodAmbience: '/assets/audio/ambience/blood-room-ambience.mp3',
+            heartbeat: '/assets/audio/sfx/heartbeat.mp3',
+            bloodExtraction: '/assets/audio/sfx/blood-extraction.mp3',
+            footsteps: '/assets/audio/sfx/footsteps.wav',
+            doorOpenSound: '/assets/audio/sfx/door-open.wav',
+            menuButtonClick: '/assets/audio/sfx/menu-button-click.wav'
+        };
+
+        for (const [key, path] of Object.entries(audioAssets)) {
+            if (!this.cache.audio.exists(key)) {
+                this.load.audio(key, path);
+            }
+        }
         // Visual clues
         this.load.image(
             'machineBlueprintRB',
@@ -74,15 +83,49 @@ export default class BloodRoomBScene extends Phaser.Scene {
     }
 
 
-    // ========================================
-    // CREATE
-    // ========================================
-
     create() {
 
         // Transition settings
         this.isTransitioning = false;
         this.isFadingOut = false;
+        // Blood room ambience
+        this.bloodAmbience = this.sound.add('bloodAmbience', {
+            loop: true,
+            volume: 0.15
+        });
+
+        this.bloodAmbience.play();
+
+        // Footsteps
+        this.footsteps = this.sound.add('footsteps', {
+            loop: true,
+            volume: 0.2
+        });
+
+        // Heartbeat
+        this.heartbeat = this.sound.add('heartbeat', {
+            loop: true,
+            volume: 0.15
+        });
+
+        // Blood extraction
+        this.extractionSound = this.sound.add('bloodExtraction', {
+            volume: 0.25
+        });
+
+        // Door sound
+        this.doorSound = this.sound.add('doorOpenSound', {
+            volume: 0.25
+        });
+
+        // Audio cleanup
+        this.events.once('shutdown', () => {
+            this.bloodAmbience.destroy();
+            this.footsteps.destroy();
+            this.heartbeat.destroy();
+            this.extractionSound.destroy();
+            this.doorSound.destroy();
+        });
 
 
         // Map settings
@@ -288,6 +331,10 @@ export default class BloodRoomBScene extends Phaser.Scene {
 
             this.isFadingOut = true;
             this.isTransitioning = true;
+            this.footsteps.stop();
+this.heartbeat.stop();
+this.extractionSound.stop();
+this.doorSound.play();
 
             // Stop player movement
             this.player.setVelocity(0);
@@ -377,13 +424,18 @@ export default class BloodRoomBScene extends Phaser.Scene {
     }
 
 
-    // ========================================
-    // UPDATE
-    // ========================================
-
     update() {
 
         // Prevent movement during transition
+        if (
+            this.isTransitioning ||
+            this.popupSystem.isOpen ||
+            this.bloodGameUI?.isActive ||
+            this.dialogueSystem.isActive
+        ) {
+            this.footsteps.stop();
+        }
+
         if (this.isTransitioning) return;
 
         if (this.pauseSystem.update()) {
@@ -469,6 +521,15 @@ export default class BloodRoomBScene extends Phaser.Scene {
 
 
         this.movePlayer();
+
+        const isMoving = this.player.body.velocity.length() > 0;
+
+        if (isMoving && !this.footsteps.isPlaying) {
+            this.footsteps.play();
+        } else if (!isMoving && this.footsteps.isPlaying) {
+            this.footsteps.stop();
+        }
+
         this.checkInteractions();
     }
 

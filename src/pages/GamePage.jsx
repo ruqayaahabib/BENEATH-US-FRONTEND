@@ -106,7 +106,7 @@ useEffect(() => {
             }
         );
     }
-    
+
     function handleGameState(data) {
         if (!enteredRef.current || !data) return;
         const paused = data.bothPaused === true;

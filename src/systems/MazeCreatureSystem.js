@@ -595,6 +595,12 @@ export default class MazeCreatureSystem {
         const scene = this.scene;
         scene.isCaught = true;
         scene.stopPlayers();
+        // Stop all gameplay audio
+        scene.stopMazeAudio();
+
+        // Creature attack sound
+        scene.attackSound.stop();
+        scene.attackSound.play();
 
         console.log('The creature caught a player');
 

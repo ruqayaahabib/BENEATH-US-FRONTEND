@@ -14,6 +14,25 @@ export default class MazeScene extends Phaser.Scene {
     }
 
     preload() {
+        const audioAssets = {
+            mazeAmbience: '/assets/audio/ambience/graveyard-ambience.mp3',
+            footsteps: '/assets/audio/sfx/footsteps.wav',
+            metalEcho: '/assets/audio/sfx/metal-echo.mp3',
+            heartbeat: '/assets/audio/sfx/heartbeat.mp3',
+            doorOpenSound: '/assets/audio/sfx/door-open.wav',
+            puzzleCorrect: '/assets/audio/sfx/puzzle-correct.wav',
+            creatureGrowl: '/assets/audio/sfx/creature-growl.mp3',
+            chaseMusic: '/assets/audio/music/chase-music.mp3',
+            keyPickup: '/assets/audio/sfx/key-pickup.mp3',
+            radioStatic: '/assets/audio/sfx/radio-static.mp3',
+            creatureAttack: '/assets/audio/sfx/creature-attack.mp3'
+        };
+
+        for (const [key, path] of Object.entries(audioAssets)) {
+            if (!this.cache.audio.exists(key)) {
+                this.load.audio(key, path);
+            }
+        }
         // Map data: spawn point, walls (collision), elevator, puzzle spots, entrance, radio
         this.load.tilemapTiledJSON('mazeMap', '/assets/maps/maze.json');
 
@@ -55,6 +74,75 @@ export default class MazeScene extends Phaser.Scene {
         this.lightsOut = false;
         this.lightsFlicker = false;
         this.totalDarkness = false;
+        this.mazeAmbience = this.sound.add('mazeAmbience', {
+            loop: true,
+            volume: 0.15
+        });
+
+        this.footsteps = this.sound.add('footsteps', {
+            loop: true,
+            volume: 0.2
+        });
+
+        this.metalEcho = this.sound.add('metalEcho', {
+            volume: 0.1
+        });
+
+        this.heartbeat = this.sound.add('heartbeat', {
+            loop: true,
+            volume: 0.15
+        });
+
+        this.creatureGrowl = this.sound.add('creatureGrowl', {
+            loop: true,
+            volume: 0
+        });
+
+        this.chaseMusic = this.sound.add('chaseMusic', {
+            loop: true,
+            volume: 0.2
+        });
+
+        this.doorSound = this.sound.add('doorOpenSound', {
+            volume: 0.25
+        });
+
+        this.keyPickupSound = this.sound.add('keyPickup', {
+            volume: 0.25
+        });
+
+        this.radioSound = this.sound.add('radioStatic', {
+            volume: 0.2
+        });
+
+        this.attackSound = this.sound.add('creatureAttack', {
+            volume: 0.4
+        });
+
+        this.puzzleCorrectSound = this.sound.add('puzzleCorrect', {
+            volume: 0.25
+        });
+
+        this.mazeAmbience.play();
+
+        this.nextMetalEcho = this.time.now +
+            Phaser.Math.Between(8000, 18000);
+
+        this.events.once('shutdown', () => {
+            [
+                this.mazeAmbience,
+                this.footsteps,
+                this.metalEcho,
+                this.heartbeat,
+                this.creatureGrowl,
+                this.chaseMusic,
+                this.doorSound,
+                this.keyPickupSound,
+                this.radioSound,
+                this.attackSound,
+                this.puzzleCorrectSound
+            ].forEach(sound => sound.destroy());
+        });
 
         // Keep all maze pixel art crisp (no blurry smoothing)
         ['mazeHD', 'mazeElevatorBack', 'mazeElevatorDoors', 'mazeConsole', 'mazeKey', 'mazeCreature'].forEach((key) => {
@@ -248,6 +336,85 @@ export default class MazeScene extends Phaser.Scene {
             0
         );
     }
+    stopDangerAudio() {
+        this.heartbeat.stop();
+        this.creatureGrowl.stop();
+        this.chaseMusic.stop();
+    }
+
+    stopMazeAudio() {
+        this.mazeAmbience.stop();
+        this.footsteps.stop();
+        this.metalEcho.stop();
+        this.radioSound.stop();
+        this.keyPickupSound.stop();
+        this.puzzleCorrectSound.stop();
+        this.doorSound.stop();
+        this.stopDangerAudio();
+    }
+
+    updateMazeAudio(time) {
+        // Footsteps
+        const moving = this.localPlayer.body.velocity.length() > 0;
+
+        if (moving && !this.footsteps.isPlaying) {
+            this.footsteps.play();
+        } else if (!moving && this.footsteps.isPlaying) {
+            this.footsteps.stop();
+        }
+
+        // Creature proximity
+        const creature = this.creatureSystem.creatures[0];
+
+        if (this.lightsOut && this.creatureSystem.isActive && creature) {
+            const distance = Phaser.Math.Distance.Between(
+                this.localPlayer.x,
+                this.localPlayer.y,
+                creature.sprite.x,
+                creature.sprite.y
+            );
+
+            const danger = Phaser.Math.Clamp(
+                1 - distance / 400,
+                0,
+                1
+            );
+
+            if (!this.heartbeat.isPlaying) {
+                this.heartbeat.play();
+            }
+
+            this.heartbeat.setRate(1 + danger * 0.6);
+            this.heartbeat.setVolume(0.1 + danger * 0.15);
+
+            if (danger > 0) {
+                this.creatureGrowl.setVolume(danger * 0.25);
+
+                if (!this.creatureGrowl.isPlaying) {
+                    this.creatureGrowl.play();
+                }
+
+                if (!this.chaseMusic.isPlaying) {
+                    this.chaseMusic.play();
+                }
+            } else {
+                this.creatureGrowl.stop();
+                this.chaseMusic.stop();
+            }
+        } else {
+            this.stopDangerAudio();
+        }
+
+        // Occasional metallic echoes
+        if (time >= this.nextMetalEcho) {
+            if (!this.lightsOut && !this.metalEcho.isPlaying) {
+                this.metalEcho.play();
+            }
+
+            this.nextMetalEcho = time +
+                Phaser.Math.Between(8000, 18000);
+        }
+    }
 
     // An invisible solid box (x, y = top-left corner, like in Tiled)
     addWallBox(x, y, width, height) {
@@ -371,14 +538,23 @@ export default class MazeScene extends Phaser.Scene {
 
     openElevator() {
         if (this.elevatorOpen) return;
+
         this.elevatorOpen = true;
+
+        if (!this.mazeSync?.isRestoring) {
+            this.doorSound.stop();
+            this.doorSound.play();
+        }
+
         this.elevator.play('elevator-open');
-        this.elevatorDoor.body.enable = false;          // players can walk in
+        this.elevatorDoor.body.enable = false;
     }
 
     closeElevator() {
         if (!this.elevatorOpen) return;
         this.elevatorOpen = false;
+        this.doorSound.stop();
+        this.doorSound.play();
         this.elevator.play('elevator-close');
         this.elevatorDoor.body.enable = true;
     }
@@ -619,6 +795,8 @@ export default class MazeScene extends Phaser.Scene {
     // Called on BOTH laptops when the server says someone used the walkie-talkie.
     playRadio() {
         this.stopPlayers();
+        this.radioSound.stop();
+        this.radioSound.play();
         this.interactionText.setVisible(false);
 
         // One message at a time (same dialogue box as room 1)
@@ -664,6 +842,7 @@ export default class MazeScene extends Phaser.Scene {
         }
 
         if (this.isEntering) {
+            this.footsteps.stop();
             return;
         }
 
@@ -682,6 +861,9 @@ export default class MazeScene extends Phaser.Scene {
             this.multiplayerSystem.update(time);
             this.interactionText.setVisible(false);
             this.creatureSystem.update();
+            this.footsteps.stop();
+            this.stopDangerAudio();
+            this.metalEcho.stop();
             return;
         }
 
@@ -691,6 +873,9 @@ export default class MazeScene extends Phaser.Scene {
             this.player1.anims.stop();
             this.player2.setVelocity(0);
             this.player2.anims.stop();
+            this.footsteps.stop();
+            this.stopDangerAudio();
+            this.metalEcho.stop();
 
             this.interactionText.setVisible(false);
 
@@ -765,7 +950,7 @@ export default class MazeScene extends Phaser.Scene {
 
         // Creature: draw order + catching players
         this.creatureSystem.update();
-
+        this.updateMazeAudio(time);
         // Did the survivor walk into the open elevator? Then the ending starts
         this.endingSystem.checkForEscape();
     }

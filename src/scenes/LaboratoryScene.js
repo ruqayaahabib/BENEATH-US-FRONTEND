@@ -15,7 +15,30 @@ export default class LaboratoryScene extends Phaser.Scene {
     }
 
     preload() {
+        // Laboratory audio
+        this.load.audio(
+            'labAmbience',
+            '/assets/audio/ambience/lab-ambience.mp3'
+        );
 
+        this.load.audio(
+            'puzzleCorrect',
+            '/assets/audio/sfx/puzzle-correct.wav'
+        );
+
+        if (!this.cache.audio.exists('footsteps')) {
+            this.load.audio(
+                'footsteps',
+                '/assets/audio/sfx/footsteps.wav'
+            );
+        }
+
+        if (!this.cache.audio.exists('doorOpenSound')) {
+            this.load.audio(
+                'doorOpenSound',
+                '/assets/audio/sfx/door-open.wav'
+            );
+        }
         // Laboratory background
         this.load.image(
             'laboratoryHD',
@@ -66,9 +89,22 @@ export default class LaboratoryScene extends Phaser.Scene {
 
 
     create() {
+        this.labAmbience = this.sound.add('labAmbience', {
+            loop: true,
+            volume: 0.15
+        });
 
-        // ------------------------------------
-        // MAP AND BACKGROUND
+        this.labAmbience.play();
+
+        this.footsteps = this.sound.add('footsteps', {
+            loop: true,
+            volume: 0.2
+        });
+
+        this.events.once('shutdown', () => {
+            this.labAmbience.destroy();
+            this.footsteps.destroy();
+        });
 
         const map = this.make.tilemap({
             key: 'laboratoryMap'
@@ -273,7 +309,7 @@ export default class LaboratoryScene extends Phaser.Scene {
             Desk: 'labAnalyzer',
             Exit: 'labExit'
         };
-        
+
         // Z - Interact with objects and exit
         this.inspectKey = this.input.keyboard.addKey('Z');
 
@@ -462,8 +498,7 @@ export default class LaboratoryScene extends Phaser.Scene {
             this.player2.body.center.y
         )
 
-        if (player1Nearby && player2Nearby && Phaser.Input.Keyboard.JustDown(this.inspectKey)) 
-        {
+        if (player1Nearby && player2Nearby && Phaser.Input.Keyboard.JustDown(this.inspectKey)) {
             this.isTransitioning = true
             this.localPlayer.setVelocity(0);
 
@@ -482,13 +517,25 @@ export default class LaboratoryScene extends Phaser.Scene {
                 this.scene.start('Hallway02Scene')
             })
         }
-    }   
+    }
 
 
     update(time) {
         this.multiplayerSystem.update(time);
         if (this.pauseSystem.update()) {
-            return
+            this.footsteps.stop();
+            return;
+        }
+
+        if (
+            this.isTransitioning ||
+            this.puzzleSystem.isSolved ||
+            this.terminalUI.isActive ||
+            this.analyzerUI.isActive ||
+            this.dialogue.isActive ||
+            this.laboratoryUI.isOpen
+        ) {
+            this.footsteps.stop();
         }
         if (this.puzzleSystem.isSolved) { this.multiplayerSystem.setReady(true); return; }
         const speed = 200;
@@ -525,7 +572,7 @@ export default class LaboratoryScene extends Phaser.Scene {
             return
         }
 
-        
+
         // Dialogue is active
         if (this.dialogue.isActive) {
 
@@ -558,15 +605,23 @@ export default class LaboratoryScene extends Phaser.Scene {
         }
 
         // ------------------------------------
-this.localPlayer.setVelocity(0);
-        for (const [direction,x,y] of [['left',-1,0],['right',1,0],['up',0,-1],['down',0,1]]) {
+        this.localPlayer.setVelocity(0);
+        for (const [direction, x, y] of [['left', -1, 0], ['right', 1, 0], ['up', 0, -1], ['down', 0, 1]]) {
             if (this.cursors[direction].isDown || this.wasd[direction].isDown) {
-                this.localPlayer.setVelocity(x*speed,y*speed);
-                this.localPlayer.anims.play(this.playerRole+'-walk-'+direction,true);
+                this.localPlayer.setVelocity(x * speed, y * speed);
+                this.localPlayer.anims.play(this.playerRole + '-walk-' + direction, true);
                 break;
             }
         }
         if (!this.localPlayer.body.velocity.length()) this.localPlayer.anims.stop();
+        const isMoving =
+            this.localPlayer.body.velocity.length() > 0;
+
+        if (isMoving && !this.footsteps.isPlaying) {
+            this.footsteps.play();
+        } else if (!isMoving && this.footsteps.isPlaying) {
+            this.footsteps.stop();
+        }
 
         if (this.isTransitioning) return
 

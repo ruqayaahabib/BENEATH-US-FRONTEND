@@ -135,6 +135,12 @@ export default class MazeKeySystem {
         }
 
         key.holder = playerName;
+        if (
+            playerName === this.scene.playerRole &&
+            !this.scene.mazeSync?.isRestoring
+        ) {
+            this.scene.keyPickupSound.play();
+        }
 
         // Show the key in this player's inventory box
         this.inventory[playerName].setVisible(true);

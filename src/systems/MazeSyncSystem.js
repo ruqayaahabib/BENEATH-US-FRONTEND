@@ -43,7 +43,10 @@ export default class MazeSyncSystem {
         });
 
         // Show anything that already happened (e.g. after a page reload)
+        this.isRestoring = true;
+        scene.mazeSync = this;
         this.apply(startState);
+        this.isRestoring = false;
     }
 
     // ---- Ask the server (it checks, then tells both laptops) ----
