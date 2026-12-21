@@ -289,7 +289,9 @@ export default class BloodGameUI {
             if (!button.enabled || !this.isActive) {
                 return;
             }
-
+            this.scene.sound.play('menuButtonClick', {
+                volume: 0.25
+            });
             callback();
         });
 
@@ -364,6 +366,16 @@ export default class BloodGameUI {
         }
 
         this.isActive = true;
+        this.scene.footsteps.stop();
+
+        this.scene.heartbeat.setRate(1);
+        this.scene.heartbeat.setVolume(0.15);
+
+        if (!this.scene.heartbeat.isPlaying) {
+            this.scene.heartbeat.play();
+        }
+
+        this.lastContribution = null;
 
         this.elements.forEach(element => {
             element.setVisible(true);
@@ -379,6 +391,8 @@ export default class BloodGameUI {
     // Close the terminal
     close() {
         this.isActive = false;
+        this.scene.heartbeat.stop();
+        this.scene.extractionSound.stop();
 
         this.elements.forEach(element => {
             element.setVisible(false);
@@ -412,6 +426,35 @@ export default class BloodGameUI {
 
         if (!view) {
             return;
+        }
+        // Increase heartbeat intensity with personal blood loss
+        const intensity = Math.min(
+            1,
+            Math.max(0, view.personalContribution / 60)
+        );
+
+        this.scene.heartbeat.setRate(
+            1 + intensity * 0.6
+        );
+
+        this.scene.heartbeat.setVolume(
+            0.15 + intensity * 0.15
+        );
+
+        // Play extraction sound when blood is collected
+        if (
+            this.lastContribution !== null &&
+            view.personalContribution > this.lastContribution
+        ) {
+            this.scene.extractionSound.stop();
+            this.scene.extractionSound.play();
+        }
+
+        this.lastContribution = view.personalContribution;
+
+        // Stop heartbeat when the trial ends
+        if (view.status === 'won' || view.status === 'lost') {
+            this.scene.heartbeat.stop();
         }
 
         // Round number
@@ -588,6 +631,8 @@ export default class BloodGameUI {
         }
 
         this.defeatTriggered = true;
+        this.scene.heartbeat.stop();
+        this.scene.footsteps.stop();
 
         this.scene.time.delayedCall(5000, () => {
             this.scene.cameras.cameras.forEach(camera => {
