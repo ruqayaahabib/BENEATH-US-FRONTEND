@@ -4,6 +4,7 @@ import BloodGameUI from '../systems/BloodGameUI';
 import { bloodGame } from '../systems/BloodGameSystem';
 import LaboratoryUI from '../systems/LaboratoryUI';
 import socket from '../services/socket';
+import PauseSystem from '../systems/PauseSystem';
 
 export default class BloodRoomAScene extends Phaser.Scene {
 
@@ -133,6 +134,7 @@ export default class BloodRoomAScene extends Phaser.Scene {
         this.player.setSize(20, 16);
         this.player.setOffset(14, 28);
         this.player.setDepth(2);
+        this.pauseSystem = new PauseSystem(this);
 
 
         // World boundaries
@@ -357,7 +359,7 @@ export default class BloodRoomAScene extends Phaser.Scene {
             socket.timeout(5000).emit(
                 'game:get-state',
                 (error, session) => {
-                    if (!error && this.sys.isActive()) {
+                    if (!error && (this.sys.isActive() || this.scene.isPaused())) {
                         handleGameState(session);
                     }
                 }
@@ -375,7 +377,10 @@ export default class BloodRoomAScene extends Phaser.Scene {
         // Prevent movement during transition
         if (this.isTransitioning) return;
 
-
+        if (this.pauseSystem.update()) {
+            return;
+        }
+        
         // Prevent movement while examining clues
         if (this.popupSystem.isOpen) {
 
@@ -792,7 +797,7 @@ export default class BloodRoomAScene extends Phaser.Scene {
             {},
             (error, response) => {
 
-                if (!this.sys.isActive()) return;
+                if (!this.sys.isActive() && !this.scene.isPaused()) return;
 
                 // Do not interrupt an active fade-out
                 if (this.isFadingOut) return;

@@ -1,0 +1,126 @@
+.pause-overlay,
+.pause-overlay * {
+    box-sizing: border-box;
+}
+
+.pause-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: rgba(0, 0, 0, 0.75);
+    padding: 20px;
+    font-family: 'VT323', monospace;
+    color: #c9ada0;
+}
+
+.pause-modal {
+    width: 100%;
+    max-width: 380px;
+    background: #190b0b;
+    border: 1px solid #79504a;
+    padding: 35px;
+    text-align: center;
+    box-shadow: 0 0 0 5px #090606;
+}
+
+.pause-title {
+    font-size: 46px;
+    font-weight: normal;
+    letter-spacing: 3px;
+    margin: 0 0 10px;
+    color: #c9ada0;
+}
+
+.pause-status {
+    font-size: 19px;
+    color: #a58a80;
+    margin: 0 0 30px;
+}
+
+.pause-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.pause-btn {
+    width: 100%;
+    padding: 12px 20px;
+    background: #350e0e;
+    border: 1px solid #79504a;
+    color: #c9ada0;
+    font-family: 'VT323', monospace;
+    font-size: 25px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.pause-btn:hover {
+    background: #521717;
+    border-color: #c9ada0;
+}
+
+.pause-exit-btn {
+    background: #120909;
+    color: #c47770;
+}
+
+.pause-exit-btn:hover {
+    background: #350e0e;
+}
+
+.pause-hint {
+    font-size: 18px;
+    color: #a58a80;
+    margin: 25px 0 0;
+}
+
+/* Exit confirmation */
+
+.pause-confirm-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 1001;
+    background: rgba(0, 0, 0, 0.85);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.pause-confirm-modal {
+    width: 100%;
+    max-width: 380px;
+    background: #190b0b;
+    border: 1px solid #79504a;
+    padding: 30px;
+    text-align: center;
+}
+
+.pause-confirm-modal h2 {
+    font-size: 36px;
+    font-weight: normal;
+    margin: 0 0 15px;
+}
+
+.pause-confirm-modal p {
+    font-size: 21px;
+    color: #a58a80;
+    line-height: 1.4;
+}
+
+.pause-confirm-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 25px;
+}
+
+@media (max-height: 550px) {
+    .pause-overlay {
+        overflow-y: auto;
+        align-items: flex-start;
+    }
+}

@@ -5,6 +5,7 @@ import GraveSystem from '../systems/GraveSystem';
 import TerminalSystem from '../systems/TerminalSystem';
 import DoorSystem from '../systems/DoorSystem';
 import MultiplayerSystem from '../systems/MultiplayerSystem';
+import PauseSystem from '../systems/PauseSystem';
 
 export default class GameScene extends Phaser.Scene {
     constructor() {
@@ -362,7 +363,8 @@ this.cameras.main.setBounds(
             collisionLayer
         );
         // Multiplayer synchronization
-this.multiplayerSystem = new MultiplayerSystem(this);
+        this.multiplayerSystem = new MultiplayerSystem(this);
+        this.pauseSystem = new PauseSystem(this);
     }
 
     update(time) {
@@ -371,6 +373,10 @@ this.multiplayerSystem = new MultiplayerSystem(this);
         return;
     }
     this.multiplayerSystem.update(time);
+
+    if (this.pauseSystem.update()) {
+        return;
+    }
 
     // Terminal is active
     if (this.terminalSystem.isActive) {

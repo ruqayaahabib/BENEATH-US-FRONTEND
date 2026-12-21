@@ -6,6 +6,7 @@ import RoomTimerSystem from '../systems/RoomTimerSystem';
 import LaboratoryPuzzleSystem from '../systems/LaboratoryPuzzleSystem'
 import LaboratoryAnalyzerUI from '../systems/LaboratoryAnalyzerUI'
 import LaboratoryTerminalUI from '../systems/LaboratoryTerminalUI'
+import PauseSystem from '../systems/PauseSystem'
 
 export default class LaboratoryScene extends Phaser.Scene {
 
@@ -340,6 +341,7 @@ export default class LaboratoryScene extends Phaser.Scene {
 
         // Move to the next hallway after solving the puzzle
         this.multiplayerSystem = new MultiplayerSystem(this);
+        this.pauseSystem = new PauseSystem(this)
         this.events.on('terminalSolved', () => { this.multiplayerSystem.setReady(true); });
 
         // Experiment completion dialogue
@@ -483,6 +485,9 @@ export default class LaboratoryScene extends Phaser.Scene {
 
     update(time) {
         this.multiplayerSystem.update(time);
+        if (this.pauseSystem.update()) {
+            return
+        }
         if (this.puzzleSystem.isSolved) { this.multiplayerSystem.setReady(true); return; }
         const speed = 200;
         // Reset player velocities

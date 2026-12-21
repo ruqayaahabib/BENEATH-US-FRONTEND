@@ -1,6 +1,7 @@
 import MultiplayerSystem from '../systems/MultiplayerSystem';
 import Phaser from 'phaser';
 import HallwayDialogueSystem from '../systems/HallwayDialogueSystem';
+import PauseSystem from '../systems/PauseSystem';
 
 // Hallway 03: Blood Rooms -> Maze
 // Player 1 comes in from Blood Room A (top-left door),
@@ -191,6 +192,7 @@ export default class Hallway03Scene extends Phaser.Scene {
         this.localPlayer = this[this.playerRole];
         this.remotePlayer = this[this.playerRole === 'player1' ? 'player2' : 'player1'];
         this.multiplayerSystem = new MultiplayerSystem(this);
+        this.pauseSystem = new PauseSystem(this);
 
         // Camera boundaries.
         // A little extra room on the left and right, so the camera can keep
@@ -263,7 +265,12 @@ export default class Hallway03Scene extends Phaser.Scene {
             return;
         }
 
-        const speed=100;
+        if (this.pauseSystem.update()) {
+            this.multiplayerSystem.update(time);
+            return;
+        }
+
+        const speed = 100;
         this.localPlayer.setVelocity(0);
         for (const [direction,x,y] of [['left',-1,0],['right',1,0],['up',0,-1],['down',0,1]]) {
             if (this.cursors[direction].isDown || this.wasd[direction].isDown) {
