@@ -250,9 +250,9 @@ export default class Hallway02Scene extends Phaser.Scene {
                 (gasTriggerObject.y + gasTriggerObject.height / 2)
                 * this.mapScale,
 
-                gasTriggerObject.width * this.mapScale,
+                gasTriggerObject.width * this.mapScale * 1.5,
 
-                gasTriggerObject.height * this.mapScale
+                gasTriggerObject.height * this.mapScale * 2
             );
 
             this.physics.add.existing(
