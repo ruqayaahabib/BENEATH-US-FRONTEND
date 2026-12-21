@@ -34,6 +34,7 @@ export default function GamePage({ user }) {
 
     useEffect(() => {
         function handleKeyDown(event) {
+            if (event.defaultPrevented) return;
             if (event.key === 'Escape' && !event.repeat) {
                 event.preventDefault();
 
@@ -239,7 +240,7 @@ useEffect(() => {
                 }}
             />
 
-            <GameChat user={user} />
+            <GameChat user={user} isPaused={isPaused}/>
             {isPaused && !timeExpired &&  (
                 <PauseMenu
                     onResume={handleResume}
