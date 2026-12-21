@@ -5,13 +5,13 @@ export default class DoorSystem {
         this.zone = null;
 
         console.log(
-    'Available objects:',
-    interactionLayer.objects.map(obj => obj.name)
-);
+            'Available objects:',
+            interactionLayer.objects.map(obj => obj.name)
+        );
 
-const object = interactionLayer.objects.find(
-    obj => obj.name.trim().toLowerCase().replace(/\s+/g, '') === 'exitdoor'
-);
+        const object = interactionLayer.objects.find(
+            obj => obj.name.trim().toLowerCase().replace(/\s+/g, '') === 'exitdoor'
+        );
 
         if (!object) {
             console.warn('ExitDoor not found');
@@ -48,8 +48,13 @@ const object = interactionLayer.objects.find(
     }
 
     unlock() {
+        if (this.state === 'unlocked') return;
+
         this.state = 'unlocked';
-        console.log('Exit is now accessible');
+
+        this.scene.sound.play('doorOpenSound', {
+            volume: 0.25
+        });
     }
 
     isLocked() {
@@ -66,22 +71,22 @@ const object = interactionLayer.objects.find(
     }
 
     canExit(player1, player2) {
-    const unlocked = !this.isLocked();
-    const player1Nearby = this.isNearby(player1);
-    const player2Nearby = this.isNearby(player2);
+        const unlocked = !this.isLocked();
+        const player1Nearby = this.isNearby(player1);
+        const player2Nearby = this.isNearby(player2);
 
-    if (player1Nearby || player2Nearby) {
-        console.log({
-            unlocked,
-            player1Nearby,
+        if (player1Nearby || player2Nearby) {
+            console.log({
+                unlocked,
+                player1Nearby,
+                player2Nearby
+            });
+        }
+
+        return (
+            unlocked &&
+            player1Nearby &&
             player2Nearby
-        });
+        );
     }
-
-    return (
-        unlocked &&
-        player1Nearby &&
-        player2Nearby
-    );
-}
 }

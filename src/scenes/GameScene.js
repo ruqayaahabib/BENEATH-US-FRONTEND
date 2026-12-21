@@ -11,6 +11,18 @@ export default class GameScene extends Phaser.Scene {
     }
 
     preload() {
+        this.load.audio(
+            'doorOpenSound',
+            '/assets/audio/sfx/door-open.wav'
+        );
+        this.load.audio(
+            'footsteps',
+            '/assets/audio/sfx/footsteps.wav'
+        );
+        this.load.audio(
+            'graveyardAmbience',
+            '/assets/audio/ambience/graveyard-ambience.mp3'
+        );
         // Grave inspection images
         for (let i = 1; i <= 4; i++) {
             this.load.image(
@@ -63,7 +75,24 @@ export default class GameScene extends Phaser.Scene {
     }
 
     create() {
+        this.footsteps = this.sound.add('footsteps', {
+            loop: true,
+            volume: 0.2
+        });
         this.isTransitioning = false;
+        this.graveyardAmbience = this.sound.add('graveyardAmbience', {
+            loop: true,
+            volume: 0.15
+        });
+        this.events.once('shutdown', () => {
+            this.graveyardAmbience.stop();
+            this.graveyardAmbience.destroy();
+
+            this.footsteps.stop();
+            this.footsteps.destroy();
+        });
+
+        this.graveyardAmbience.play();
 
         // Create tilemap
         const map = this.make.tilemap({
@@ -215,29 +244,29 @@ export default class GameScene extends Phaser.Scene {
         this.player2.setCollideWorldBounds(true);
 
         // Multiplayer player assignment
-this.playerRole = this.registry.get('playerRole');
+        this.playerRole = this.registry.get('playerRole');
 
-this.localPlayer = this.playerRole === 'player1'
-    ? this.player1
-    : this.player2;
+        this.localPlayer = this.playerRole === 'player1'
+            ? this.player1
+            : this.player2;
 
-this.remotePlayer = this.playerRole === 'player1'
-    ? this.player2
-    : this.player1;
+        this.remotePlayer = this.playerRole === 'player1'
+            ? this.player2
+            : this.player1;
 
-// Main camera
-this.cameras.main.setZoom(2);
+        // Main camera
+        this.cameras.main.setZoom(2);
 
-this.cameras.main.startFollow(
-    this.localPlayer
-);
+        this.cameras.main.startFollow(
+            this.localPlayer
+        );
 
-this.cameras.main.setBounds(
-    0,
-    0,
-    map.widthInPixels,
-    map.heightInPixels
-);
+        this.cameras.main.setBounds(
+            0,
+            0,
+            map.widthInPixels,
+            map.heightInPixels
+        );
 
         // Map collisions
         const collisionLayer = map.getObjectLayer(
@@ -354,201 +383,213 @@ this.cameras.main.setBounds(
             collisionLayer
         );
         // Multiplayer synchronization
-this.multiplayerSystem = new MultiplayerSystem(this);
+        this.multiplayerSystem = new MultiplayerSystem(this);
     }
 
     update(time) {
-    // Prevent movement during scene transition
-    if (this.isTransitioning) {
-        return;
-    }
-    this.multiplayerSystem.update(time);
+        // Prevent movement during scene transition
+        if (this.isTransitioning) {
+            this.footsteps.stop();
+            return;
+        }
+        this.multiplayerSystem.update(time);
 
-    // Terminal is active
-    if (this.terminalSystem.isActive) {
-        this.stopPlayers();
+        // Terminal is active
+        if (this.terminalSystem.isActive) {
+            this.stopPlayers();
 
-        this.interactionText.setVisible(false);
+            this.interactionText.setVisible(false);
 
-        this.terminalSystem.update();
+            this.terminalSystem.update();
 
-        return;
-    }
-
-    // Grave inspection is active
-    if (this.graveSystem.isActive) {
-        this.stopPlayers();
-
-        this.interactionText.setVisible(false);
-
-        this.graveSystem.update();
-
-        return;
-    }
-
-    // Dialogue is active
-    if (this.dialogue.isActive) {
-        this.stopPlayers();
-
-        this.interactionText.setVisible(false);
-
-        if (
-            Phaser.Input.Keyboard.JustDown(
-                this.interact1
-            )
-        ) {
-            this.dialogue.next();
+            return;
         }
 
-        return;
+        // Grave inspection is active
+        if (this.graveSystem.isActive) {
+            this.stopPlayers();
+
+            this.interactionText.setVisible(false);
+
+            this.graveSystem.update();
+
+            return;
+        }
+
+        // Dialogue is active
+        if (this.dialogue.isActive) {
+            this.stopPlayers();
+
+            this.interactionText.setVisible(false);
+
+            if (
+                Phaser.Input.Keyboard.JustDown(
+                    this.interact1
+                )
+            ) {
+                this.dialogue.next();
+            }
+
+            return;
+        }
+
+        const speed = 100;
+
+        // Local player movement
+        this.localPlayer.setVelocity(0);
+
+        if (
+            this.cursors.left.isDown ||
+            this.wasd.left.isDown
+        ) {
+            this.localPlayer.setVelocityX(-speed);
+
+            this.localPlayer.anims.play(
+                `${this.playerRole}-walk-left`,
+                true
+            );
+
+        } else if (
+            this.cursors.right.isDown ||
+            this.wasd.right.isDown
+        ) {
+            this.localPlayer.setVelocityX(speed);
+
+            this.localPlayer.anims.play(
+                `${this.playerRole}-walk-right`,
+                true
+            );
+
+        } else if (
+            this.cursors.up.isDown ||
+            this.wasd.up.isDown
+        ) {
+            this.localPlayer.setVelocityY(-speed);
+
+            this.localPlayer.anims.play(
+                `${this.playerRole}-walk-up`,
+                true
+            );
+
+        } else if (
+            this.cursors.down.isDown ||
+            this.wasd.down.isDown
+        ) {
+            this.localPlayer.setVelocityY(speed);
+
+            this.localPlayer.anims.play(
+                `${this.playerRole}-walk-down`,
+                true
+            );
+
+        } else {
+            this.localPlayer.anims.stop();
+        }
+        const isMoving =
+            this.localPlayer.body.velocity.x !== 0 ||
+            this.localPlayer.body.velocity.y !== 0;
+
+        if (isMoving && !this.footsteps.isPlaying) {
+            this.footsteps.play();
+        } else if (!isMoving && this.footsteps.isPlaying) {
+            this.footsteps.stop();
+        }
+        this.multiplayerSystem.setReady(
+            !this.doorSystem.isLocked() && this.doorSystem.isNearby(this.localPlayer));
+
+        // Detect nearby interaction objects
+        const nearTV = this.physics.overlap(
+            this.localPlayer,
+            this.tvZone
+        );
+
+        const pressedZ =
+            Phaser.Input.Keyboard.JustDown(
+                this.interact1
+            );
+
+        const nearbyGrave =
+            this.graveSystem.getNearbyGrave(
+                this.localPlayer
+            );
+
+        const nearTerminal =
+            this.terminalSystem.isNearby(
+                this.localPlayer
+            );
+
+        // Display interaction prompt
+        this.interactionText.setVisible(
+            nearTV ||
+            Boolean(nearbyGrave) ||
+            nearTerminal
+        );
+
+        this.interactionText.setPosition(
+            this.localPlayer.x,
+            this.localPlayer.y - 30
+        );
+
+        if (nearTerminal) {
+            this.interactionText.setText(
+                '[ Z ] Access terminal'
+            );
+
+        } else if (nearbyGrave) {
+            this.interactionText.setText(
+                '[ Z ] Inspect grave'
+            );
+
+        } else {
+            this.interactionText.setText(
+                '[ Z ] Interact'
+            );
+        }
+
+        // Open terminal
+        if (nearTerminal && pressedZ) {
+            this.stopPlayers();
+
+            this.interactionText.setVisible(false);
+
+            this.terminalSystem.open();
+
+            return;
+        }
+
+        // Open grave inspection
+        if (nearbyGrave && pressedZ) {
+            this.stopPlayers();
+
+            this.interactionText.setVisible(false);
+
+            this.graveSystem.open(nearbyGrave);
+
+            return;
+        }
+
+        // Start TV dialogue
+        if (nearTV && pressedZ) {
+            this.stopPlayers();
+
+            this.interactionText.setVisible(false);
+
+            this.dialogue.start([
+                'You were not brought here by accident.',
+                'Every room has a purpose.',
+                'Every choice has a consequence.',
+                'Find your way out... together.'
+            ], 'UNKNOWN');
+        }
     }
-
-    const speed = 100;
-
-    // Local player movement
-    this.localPlayer.setVelocity(0);
-
-    if (
-        this.cursors.left.isDown ||
-        this.wasd.left.isDown
-    ) {
-        this.localPlayer.setVelocityX(-speed);
-
-        this.localPlayer.anims.play(
-            `${this.playerRole}-walk-left`,
-            true
-        );
-
-    } else if (
-        this.cursors.right.isDown ||
-        this.wasd.right.isDown
-    ) {
-        this.localPlayer.setVelocityX(speed);
-
-        this.localPlayer.anims.play(
-            `${this.playerRole}-walk-right`,
-            true
-        );
-
-    } else if (
-        this.cursors.up.isDown ||
-        this.wasd.up.isDown
-    ) {
-        this.localPlayer.setVelocityY(-speed);
-
-        this.localPlayer.anims.play(
-            `${this.playerRole}-walk-up`,
-            true
-        );
-
-    } else if (
-        this.cursors.down.isDown ||
-        this.wasd.down.isDown
-    ) {
-        this.localPlayer.setVelocityY(speed);
-
-        this.localPlayer.anims.play(
-            `${this.playerRole}-walk-down`,
-            true
-        );
-
-    } else {
-        this.localPlayer.anims.stop();
-    }
-
-    this.multiplayerSystem.setReady(!this.doorSystem.isLocked() && this.doorSystem.isNearby(this.localPlayer));
-
-    // Detect nearby interaction objects
-    const nearTV = this.physics.overlap(
-        this.localPlayer,
-        this.tvZone
-    );
-
-    const pressedZ =
-        Phaser.Input.Keyboard.JustDown(
-            this.interact1
-        );
-
-    const nearbyGrave =
-        this.graveSystem.getNearbyGrave(
-            this.localPlayer
-        );
-
-    const nearTerminal =
-        this.terminalSystem.isNearby(
-            this.localPlayer
-        );
-
-    // Display interaction prompt
-    this.interactionText.setVisible(
-        nearTV ||
-        Boolean(nearbyGrave) ||
-        nearTerminal
-    );
-
-    this.interactionText.setPosition(
-        this.localPlayer.x,
-        this.localPlayer.y - 30
-    );
-
-    if (nearTerminal) {
-        this.interactionText.setText(
-            '[ Z ] Access terminal'
-        );
-
-    } else if (nearbyGrave) {
-        this.interactionText.setText(
-            '[ Z ] Inspect grave'
-        );
-
-    } else {
-        this.interactionText.setText(
-            '[ Z ] Interact'
-        );
-    }
-
-    // Open terminal
-    if (nearTerminal && pressedZ) {
-        this.stopPlayers();
-
-        this.interactionText.setVisible(false);
-
-        this.terminalSystem.open();
-
-        return;
-    }
-
-    // Open grave inspection
-    if (nearbyGrave && pressedZ) {
-        this.stopPlayers();
-
-        this.interactionText.setVisible(false);
-
-        this.graveSystem.open(nearbyGrave);
-
-        return;
-    }
-
-    // Start TV dialogue
-    if (nearTV && pressedZ) {
-        this.stopPlayers();
-
-        this.interactionText.setVisible(false);
-
-        this.dialogue.start([
-            'You were not brought here by accident.',
-            'Every room has a purpose.',
-            'Every choice has a consequence.',
-            'Find your way out... together.'
-        ], 'UNKNOWN');
-    }
-}
 
     // Stop both players
-stopPlayers() {
-    this.localPlayer.setVelocity(0);
-    this.localPlayer.anims.stop();
-}
+    stopPlayers() {
+        this.localPlayer.setVelocity(0);
+        this.localPlayer.anims.stop();
+
+        this.footsteps.stop();
+    }
 
     // Transition from Room 01 to Hallway 01
     transitionToHallway() {
