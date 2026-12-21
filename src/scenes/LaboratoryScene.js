@@ -484,7 +484,7 @@ export default class LaboratoryScene extends Phaser.Scene {
     update(time) {
         this.multiplayerSystem.update(time);
         if (this.puzzleSystem.isSolved) { this.multiplayerSystem.setReady(true); return; }
-        const speed = 130;
+        const speed = 200;
         // Reset player velocities
         this.localPlayer.setVelocity(0);
 
