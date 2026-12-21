@@ -6,6 +6,7 @@ import MazePanelSystem from '../systems/MazePanelSystem';
 import MazeCreatureSystem from '../systems/MazeCreatureSystem';
 import MazeEndingSystem from '../systems/MazeEndingSystem';
 import MazeSyncSystem from '../systems/MazeSyncSystem';
+import PauseSystem from '../systems/PauseSystem';
 
 export default class MazeScene extends Phaser.Scene {
     constructor() {
@@ -105,6 +106,7 @@ export default class MazeScene extends Phaser.Scene {
         this.localPlayer = this[this.playerRole];
         this.remotePlayer = this[this.playerRole === 'player1' ? 'player2' : 'player1'];
         this.multiplayerSystem = new MultiplayerSystem(this);
+        this.pauseSystem = new PauseSystem(this);
 
         // ---- Keep players and camera inside the map ----
         this.physics.world.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
@@ -673,6 +675,13 @@ export default class MazeScene extends Phaser.Scene {
         // The ending is playing: it controls everything now
         if (this.endingSystem.isPlaying) {
             this.endingSystem.update();
+            return;
+        }
+
+        if (this.pauseSystem.update()) {
+            this.multiplayerSystem.update(time);
+            this.interactionText.setVisible(false);
+            this.creatureSystem.update();
             return;
         }
 

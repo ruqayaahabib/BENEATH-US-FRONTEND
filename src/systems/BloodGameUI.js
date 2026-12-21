@@ -286,6 +286,10 @@ export default class BloodGameUI {
         });
 
         overlay.on('pointerdown', () => {
+            if (this.scene.registry.get('isPaused') === true) {
+                return;
+            }
+
             if (!button.enabled || !this.isActive) {
                 return;
             }

@@ -11,10 +11,12 @@ export default class RoomTimerSystem {
         this.timer = null;            // the timer from the server
         this.solved = false;
         this.hintsSent = [];
+        this.pendingHints = [];
         this.introShown = false;
         this.introPending = false;
         this.introOpen = false;        // our "time" dialogue is on screen
         this.introDoneSent = false;
+        this.introDonePending = false;
         this.timeUpShown = false;
 
         // The attempt we started with (after TRY AGAIN this goes up by 1)
@@ -92,7 +94,7 @@ export default class RoomTimerSystem {
         const scene = this.scene;
 
         const add = () => {
-            if (!scene.sys.isActive() || this.box) return;
+            if ((!scene.sys.isActive() && !scene.scene.isPaused()) || this.box) return;
 
             this.box = scene.add.image(70, 32, 'timerBox')
                 .setScrollFactor(0)
@@ -118,14 +120,15 @@ export default class RoomTimerSystem {
         this.box?.setVisible(visible);
     }
 
-    // Call this when this player reads one of the room's hints
     hintSeen(hint) {
-        if (this.hintsSent.includes(hint)) {
+        if (
+            this.hintsSent.includes(hint) ||
+            this.pendingHints.includes(hint)
+        ) {
             return;
         }
 
-        this.hintsSent.push(hint);
-        socket.emit('timer:hint-seen', { scene: this.key, hint });
+        this.pendingHints.push(hint);
     }
 
     // New state from the server
@@ -165,6 +168,25 @@ export default class RoomTimerSystem {
     }
 
     update() {
+        if (this.scene.registry.get('isPaused') === true) {
+            return;
+        }
+
+        if (socket.connected) {
+            for (const hint of this.pendingHints.splice(0)) {
+                this.hintsSent.push(hint);
+
+                socket.emit('timer:hint-seen', {
+                    scene: this.key,
+                    hint
+                }, response => {
+                    if (response?.message === 'GAME PAUSED') {
+                        this.hintsSent = this.hintsSent.filter(h => h !== hint);
+                        this.pendingHints.push(hint);
+                    }
+                });
+            }
+        }
         const dialogue = this.scene.dialogue;
 
         // Show the dialogue when no other dialogue is open
@@ -179,11 +201,23 @@ export default class RoomTimerSystem {
         // The player closed the dialogue with Z: tell the server (the timer starts for both)
         if (this.introOpen && !dialogue?.isActive) {
             this.introOpen = false;
+            this.introDonePending = true;
+        }
 
-            if (!this.introDoneSent) {
-                this.introDoneSent = true;
-                socket.emit('timer:intro-done');
-            }
+        if (
+            this.introDonePending &&
+            !this.introDoneSent &&
+            socket.connected
+        ) {
+            this.introDoneSent = true;
+
+            socket.emit('timer:intro-done', {}, response => {
+                if (response?.message === 'GAME PAUSED') {
+                    this.introDoneSent = false;
+                } else {
+                    this.introDonePending = false;
+                }
+            });
         }
 
         const timer = this.timer;
@@ -193,7 +227,7 @@ export default class RoomTimerSystem {
             return;
         }
 
-        const now = Date.now() + this.offset;
+        const now = this.timer.pausedAt || (Date.now() + this.offset);
 
         // Still in the dialogue part: the clock hasn't started yet
         if (now < timer.startsAt) {
