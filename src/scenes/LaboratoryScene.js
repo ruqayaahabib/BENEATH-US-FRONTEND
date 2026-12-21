@@ -2,6 +2,7 @@ import MultiplayerSystem from '../systems/MultiplayerSystem';
 import Phaser from 'phaser';
 import LaboratoryUI from '../systems/LaboratoryUI';
 import DialogueSystem from '../systems/DialogueSystem';
+import RoomTimerSystem from '../systems/RoomTimerSystem';
 import LaboratoryPuzzleSystem from '../systems/LaboratoryPuzzleSystem'
 import LaboratoryAnalyzerUI from '../systems/LaboratoryAnalyzerUI'
 import LaboratoryTerminalUI from '../systems/LaboratoryTerminalUI'
@@ -342,6 +343,13 @@ export default class LaboratoryScene extends Phaser.Scene {
         this.dialogue = new DialogueSystem(this)
         this.cameras.main.ignore(this.dialogue.elements)
 
+        // Room timer (5 minutes): starts after the 3 clues have been read
+        // (the body tag, the research board and the doctor's log)
+        this.roomTimer = new RoomTimerSystem(this, [
+            'You have five minutes.',
+            'Time starts... now.'
+        ])
+
         // Laboratory popup system
         this.laboratoryUI = new LaboratoryUI(this, {
             closeKey: 'Z',
@@ -521,7 +529,7 @@ export default class LaboratoryScene extends Phaser.Scene {
             this.footsteps.stop();
         }
         if (this.puzzleSystem.isSolved) { this.multiplayerSystem.setReady(true); return; }
-        const speed = 130;
+        const speed = 200;
         // Reset player velocities
         this.localPlayer.setVelocity(0);
 
@@ -640,6 +648,9 @@ export default class LaboratoryScene extends Phaser.Scene {
                         'Subject 017 was my greatest achievement... and my greatest mistake.'
 
                     ], "DOCTOR'S LOG")
+
+                    // Tell the timer this clue was read (by either player)
+                    this.roomTimer.hintSeen('table')
                     return;
                 }
                 // Open interactive compound analyzer
@@ -666,6 +677,9 @@ export default class LaboratoryScene extends Phaser.Scene {
 
                 if (imageKey) {
                     this.laboratoryUI.open(imageKey)
+
+                    // The body tag and the research board are clues for the timer
+                    this.roomTimer.hintSeen(nearby.name)
                 }
             }
         }

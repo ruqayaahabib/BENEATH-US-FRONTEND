@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import DialogueSystem from '../systems/DialogueSystem';
+import RoomTimerSystem from '../systems/RoomTimerSystem';
 import GraveSystem from '../systems/GraveSystem';
 import TerminalSystem from '../systems/TerminalSystem';
 import DoorSystem from '../systems/DoorSystem';
@@ -365,6 +366,13 @@ export default class GameScene extends Phaser.Scene {
             this.dialogue.elements
         );
 
+        // Room timer (3 minutes): starts after the TV and all 4 graves have been seen (by either player)
+        this.roomTimer = new RoomTimerSystem(this, [
+            'Tick... tock.',
+            "Three minutes. That's all you get.",
+            'Time starts... now.'
+        ]);
+
         // Grave inspection system
         this.graveSystem = new GraveSystem(
             this,
@@ -565,6 +573,9 @@ export default class GameScene extends Phaser.Scene {
 
             this.graveSystem.open(nearbyGrave);
 
+        // Tell the timer this grave was read (by either player)
+        this.roomTimer.hintSeen(`Grave${nearbyGrave.id}`);
+
             return;
         }
 
@@ -580,7 +591,10 @@ export default class GameScene extends Phaser.Scene {
                 'Every choice has a consequence.',
                 'Find your way out... together.'
             ], 'UNKNOWN');
-        }
+    
+        // The TV counts as a hint for the timer
+        this.roomTimer.hintSeen('TV');
+    }
     }
 
     // Stop both players

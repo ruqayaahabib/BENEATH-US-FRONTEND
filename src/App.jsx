@@ -68,7 +68,10 @@ useEffect(() => {
           path="/dashboard"
           element={user ? <Dashboard user={user} /> : <Navigate to="/sign-in" />}
         />
-        <Route path="/game" element={<GamePage user={user} />} />
+         <Route
+          path="/game"
+          element={user ? <GamePage user={user} /> : <Navigate to="/sign-in" />}
+        />
         <Route path="/teams" element={ user ? <AllTeams user={user} /> : <Navigate to="/sign-in" /> } />
 <Route
     path="/create-team"
