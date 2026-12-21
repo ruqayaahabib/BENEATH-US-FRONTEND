@@ -189,8 +189,12 @@ export default class MazeScene extends Phaser.Scene {
         this.events.on('panelUnlocked', (survivorName) => {
             this.blockOtherPlayer(survivorName);
 
-            // The voice reveals the twist
-            this.queueDialogue([
+            // The creature takes a break while the voice talks (and the other player reacts),
+            // so nobody gets caught while reading
+            this.creatureSystem.rest(15000);
+
+            // The voice reveals the twist (both players see this)
+            const twist = [
                 {
                     speaker: 'UNKNOWN',
                     delay: 1200,
@@ -199,7 +203,21 @@ export default class MazeScene extends Phaser.Scene {
                         'The other one stays with us.'
                     ]
                 }
-            ]);
+            ];
+
+            // The player who did NOT get the right key reacts (only on their own screen)
+            if (this.playerRole !== survivorName) {
+                twist.push({
+                    speaker: this.playerRole === 'player1' ? 'PLAYER 1' : 'PLAYER 2',
+                    messages: [
+                        'What...?',
+                        'Only one of us gets out?',
+                        'Were we played this whole time?'
+                    ]
+                });
+            }
+
+            this.queueDialogue(twist);
         });
 
         // Area in front of the elevator doors (used for the "ACCESS DENIED" message)
@@ -606,7 +624,7 @@ export default class MazeScene extends Phaser.Scene {
             'You made it this far. Well done.',
             'Two keys are hidden deep in this maze. Each of you must find one.',
             'Bring them to the panel by the elevator in the centre.',
-            'Something lives in the dark down here.',
+            'Subject 017 lives in the dark down here.',
             'Every time the lights die, it gets closer. Don\'t let it reach you.'
         ], 'UNKNOWN');
 

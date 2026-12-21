@@ -7,6 +7,7 @@ export default class MazeCreatureSystem {
         this.target = null;            // follower: where Player 1's laptop says the creature is
         this.isActive = true;          // set to false to stop the creature (e.g. ending)
         this.isChasing = false;        // true while it is chasing in the dark
+        this.restUntil = 0;            // no blackouts until this time (see rest())
 
         // Grid used to find a path through the maze (one cell = 16 x 16 pixels)
         this.cellSize = 16;
@@ -45,6 +46,34 @@ export default class MazeCreatureSystem {
         // Start the first blackout a bit after entering the maze (leader only)
         if (this.isLeader) {
             this.scheduleBlackout(10000);
+        }
+    }
+
+    // Is the creature taking a break right now?
+    isResting() {
+        return this.scene.time.now < this.restUntil;
+    }
+
+    // A short break, e.g. while the voice talks after the key goes into the panel.
+    // If it's dark right now, the chase stops and the lights come back.
+    // Only Player 1's laptop runs the creature; Player 2's laptop gets the lights from it.
+    rest(time) {
+        if (!this.isLeader || !this.isActive) {
+            return;
+        }
+
+        this.restUntil = this.scene.time.now + time;
+        this.isChasing = false;
+
+        if (this.scene.lightsOut) {
+            this.scene.lightsOut = false;
+            this.scene.lightsFlicker = false;
+
+            this.creatures.forEach(creature => {
+                creature.walkTween?.stop();
+                creature.isMoving = false;
+                this.standStill(creature);
+            });
         }
     }
 
@@ -232,8 +261,8 @@ export default class MazeCreatureSystem {
                 return;
             }
 
-            // Don't black out while someone is reading a dialogue
-            if (this.scene.dialogue.isActive) {
+            // Don't black out while someone is reading a dialogue, or during a break
+            if (this.scene.dialogue.isActive || this.isResting()) {
                 this.scheduleBlackout(2000);
                 return;
             }
@@ -262,6 +291,13 @@ export default class MazeCreatureSystem {
     // Lights out: the eyes open, then the chase starts
     blackout() {
         const scene = this.scene;
+
+        // A break started during the flicker: no blackout now, try again later
+        if (this.isResting()) {
+            scene.lightsFlicker = false;
+            this.scheduleBlackout(2000);
+            return;
+        }
 
         scene.lightsOut = true;
 
