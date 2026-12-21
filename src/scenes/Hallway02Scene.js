@@ -10,10 +10,24 @@ export default class Hallway02Scene extends Phaser.Scene {
     }
 
     preload() {
+        // Hallway 02 audio
+        const audioAssets = {
+            hallwayAmbience: '/assets/audio/ambience/hallway-ambience.mp3',
+            footsteps: '/assets/audio/sfx/footsteps.wav',
+            doorOpenSound: '/assets/audio/sfx/door-open.wav',
+            metalEcho: '/assets/audio/sfx/metal-echo.mp3',
+            gasLeak: '/assets/audio/sfx/gas-leak.mp3'
+        };
+
+        for (const [key, path] of Object.entries(audioAssets)) {
+            if (!this.cache.audio.exists(key)) {
+                this.load.audio(key, path);
+            }
+        }
         this.load.image(
-    'gasParticle',
-    '/assets/effects/gas_particle.png'
-);
+            'gasParticle',
+            '/assets/effects/gas_particle.png'
+        );
         // Containment shutter assets
         this.load.image(
             'shutterFrame',
@@ -63,6 +77,7 @@ export default class Hallway02Scene extends Phaser.Scene {
     }
 
     create() {
+
         this.mapScale = 0.8;
         this.playerSpeed = 100;
 
@@ -71,6 +86,47 @@ export default class Hallway02Scene extends Phaser.Scene {
         this.gasTriggerZone = null;
         this.shutterSystem = null;
         this.hallwayDialogue = null;
+        // Background ambience
+        this.hallwayAmbience = this.sound.add('hallwayAmbience', {
+            loop: true,
+            volume: 0.15
+        });
+
+        this.hallwayAmbience.play();
+
+        // Footsteps
+        this.footsteps = this.sound.add('footsteps', {
+            loop: true,
+            volume: 0.2
+        });
+
+        // Shutter sound
+        this.shutterSound = this.sound.add('doorOpenSound', {
+            volume: 0.25
+        });
+
+        // Metallic echoes
+        this.metalEcho = this.sound.add('metalEcho', {
+            volume: 0.1
+        });
+
+        this.nextMetalEcho = this.time.now +
+            Phaser.Math.Between(8000, 18000);
+
+        // Gas leaking
+        this.gasSound = this.sound.add('gasLeak', {
+            loop: true,
+            volume: 0.2
+        });
+
+        // Audio cleanup
+        this.events.once('shutdown', () => {
+            this.hallwayAmbience.destroy();
+            this.footsteps.destroy();
+            this.shutterSound.destroy();
+            this.metalEcho.destroy();
+            this.gasSound.destroy();
+        });
 
         // Load Tiled map
         const tiledMap = this.make.tilemap({
@@ -96,13 +152,13 @@ export default class Hallway02Scene extends Phaser.Scene {
 
         this.interactionObjects =
             interactionLayer?.objects || [];
-        
-// Initialize gas system
-this.gasSystem = new GasSystem(
-    this,
-    this.interactionObjects,
-    this.mapScale
-);
+
+        // Initialize gas system
+        this.gasSystem = new GasSystem(
+            this,
+            this.interactionObjects,
+            this.mapScale
+        );
         // Find entrance object
         const entrance = this.interactionObjects.find(
             object => object.name === 'Entrance'
@@ -111,12 +167,12 @@ this.gasSystem = new GasSystem(
         // Calculate spawn position
         const spawnX = entrance
             ? (entrance.x + entrance.width / 2)
-                * this.mapScale
+            * this.mapScale
             : this.mapWidth / 2;
 
         const spawnY = entrance
             ? (entrance.y + entrance.height / 2)
-                * this.mapScale
+            * this.mapScale
             : 150;
 
         if (!entrance) {
@@ -188,10 +244,10 @@ this.gasSystem = new GasSystem(
         if (gasTriggerObject) {
             this.gasTriggerZone = this.add.zone(
                 (gasTriggerObject.x + gasTriggerObject.width / 2)
-                    * this.mapScale,
+                * this.mapScale,
 
                 (gasTriggerObject.y + gasTriggerObject.height / 2)
-                    * this.mapScale,
+                * this.mapScale,
 
                 gasTriggerObject.width * this.mapScale,
 
@@ -326,20 +382,40 @@ this.gasSystem = new GasSystem(
     }
 
     update(time) {
-        if (this.isEntering) {
+        if (this.isEntering || this.isTransitioning) {
+            this.footsteps.stop();
             return;
         }
 
-        const speed=100;
+        const speed = 100;
         this.localPlayer.setVelocity(0);
-        for (const [direction,x,y] of [['left',-1,0],['right',1,0],['up',0,-1],['down',0,1]]) {
+        for (const [direction, x, y] of [['left', -1, 0], ['right', 1, 0], ['up', 0, -1], ['down', 0, 1]]) {
             if (this.cursors[direction].isDown || this.wasd[direction].isDown) {
-                this.localPlayer.setVelocity(x*speed,y*speed);
-                this.localPlayer.anims.play(this.playerRole+'-walk-'+direction,true);
+                this.localPlayer.setVelocity(x * speed, y * speed);
+                this.localPlayer.anims.play(this.playerRole + '-walk-' + direction, true);
                 break;
             }
         }
         if (!this.localPlayer.body.velocity.length()) this.localPlayer.anims.stop();
+        // Footstep audio
+        const isMoving =
+            this.localPlayer.body.velocity.length() > 0;
+
+        if (isMoving && !this.footsteps.isPlaying) {
+            this.footsteps.play();
+        } else if (!isMoving && this.footsteps.isPlaying) {
+            this.footsteps.stop();
+        }
+
+        // Random metallic echoes
+        if (!this.gasSequenceStarted && time >= this.nextMetalEcho) {
+            if (!this.metalEcho.isPlaying) {
+                this.metalEcho.play();
+            }
+
+            this.nextMetalEcho = time +
+                Phaser.Math.Between(8000, 18000);
+        }
 
         this.multiplayerSystem.update(time);
         // Follow Player 1 vertically
@@ -402,43 +478,61 @@ this.gasSystem = new GasSystem(
             return;
         }
 
-        // Prevent repeated activation
         this.gasSequenceStarted = true;
 
-this.shutterSystem.close(players);
+        // Stop random metallic echoes
+        this.metalEcho.stop();
 
-this.time.delayedCall(1300, () => {
-    this.gasSystem.start();
+        // Close shutter with sound
+        this.shutterSound.play();
+        this.shutterSystem.close(players);
 
-    this.time.delayedCall(5000, () => {
-        this.startBlackout();
-    });
-});
+        this.time.delayedCall(1300, () => {
+            this.gasSystem.start();
 
-console.log('Gas sequence initiated');
+            // Start gas leaking sound
+            this.gasSound.play();
 
-        
+            this.time.delayedCall(5000, () => {
+                this.startBlackout();
+            });
+        });
+
+        console.log('Gas sequence initiated');
+
+
     }
-startBlackout() {
-    this.isEntering = true;
+    startBlackout() {
+        this.isEntering = true;
+        this.footsteps.stop();
+        this.metalEcho.stop();
 
-    this.player1.setVelocity(0);
-    this.player2.setVelocity(0);
+        // Fade audio as the players lose consciousness
+        this.tweens.add({
+            targets: [this.hallwayAmbience, this.gasSound],
+            volume: 0,
+            duration: 2000
+        });
 
-    this.player1.anims.stop();
-    this.player2.anims.stop();
+        this.player1.setVelocity(0);
+        this.player2.setVelocity(0);
 
-    this.cameras.main.once(
-        'camerafadeoutcomplete',
-        () => {
-            this.gasSystem.stop();
+        this.player1.anims.stop();
+        this.player2.anims.stop();
 
-            this.multiplayerSystem.setReady(true);
-        }
-    );
+        this.cameras.main.once(
+            'camerafadeoutcomplete',
+            () => {
+                this.gasSystem.stop();
+                this.gasSound.stop();
+                this.hallwayAmbience.stop();
 
-    this.cameras.main.fadeOut(2000, 0, 0, 0);
-}
+                this.multiplayerSystem.setReady(true);
+            }
+        );
+
+        this.cameras.main.fadeOut(2000, 0, 0, 0);
+    }
     // Create collisions from Tiled
     createHallwayCollisions(tiledMap) {
         const collisionLayer =
@@ -460,10 +554,10 @@ startBlackout() {
         collisionLayer.objects.forEach(object => {
             const wall = this.add.rectangle(
                 (object.x + object.width / 2)
-                    * this.mapScale,
+                * this.mapScale,
 
                 (object.y + object.height / 2)
-                    * this.mapScale,
+                * this.mapScale,
 
                 object.width * this.mapScale,
 
