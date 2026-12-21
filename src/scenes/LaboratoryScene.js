@@ -322,6 +322,8 @@ export default class LaboratoryScene extends Phaser.Scene {
         })
 
         // Laboratory puzzle system
+        // After a restart (TRY AGAIN), forget the old analyzer so the puzzle doesn't draw on it
+        this.analyzerUI = null
         this.puzzleSystem = new LaboratoryPuzzleSystem(this)
 
         // Compound analyzer interface
