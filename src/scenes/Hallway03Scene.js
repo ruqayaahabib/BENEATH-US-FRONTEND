@@ -19,7 +19,7 @@ export default class Hallway03Scene extends Phaser.Scene {
             hallwayAmbience: '/assets/audio/ambience/hallway-ambience.mp3',
             footsteps: '/assets/audio/sfx/footsteps.wav',
             doorOpenSound: '/assets/audio/sfx/door-open.wav',
-            metalEcho: '/assets/audio/sfx/metal-echo.mp3'
+            metalEcho: '/assets/audio/sfx/metal-echo.wav'
         };
 
         for (const [key, path] of Object.entries(audioAssets)) {
