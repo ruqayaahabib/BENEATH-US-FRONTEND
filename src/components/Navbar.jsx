@@ -5,12 +5,9 @@ import { useLocation } from "react-router";
 function Navbar({ user, handleLogout }) {
   const location = useLocation();
 
-  if (
-    location.pathname === "/sign-in" ||
-    location.pathname === "/sign-up"
-  ) {
+  if (location.pathname === "/sign-in" || location.pathname === "/sign-up" || location.pathname === "/game") {
     return null;
-  }
+}
   return (
     <nav className="navbar">
       {user ? (

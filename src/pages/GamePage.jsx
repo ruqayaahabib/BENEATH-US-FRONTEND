@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';import Phaser from 'phaser';
 import GameChat from '../components/GameChat/GameChat'
 import socket from '../services/socket'
-import { useNavigate } from 'react-router'
+import { useNavigate, useLocation } from 'react-router'
 import PauseMenu from '../components/PauseMenu'
 
 import GameScene from '../scenes/GameScene';
@@ -20,8 +20,13 @@ export default function GamePage({ user }) {
     const initialSession = useRef(null);
     const gameRef = useRef(null);
     const pausedRef = useRef(false);
+    const enteredRef = useRef(false);
 
     const navigate = useNavigate();
+
+    const location = useLocation();
+
+    const entryMode = new URLSearchParams(location.search).get('mode') === 'new' ? 'new' : 'continue';
 
     const [isPaused, setIsPaused] = useState(false);
     const [bothPaused, setBothPaused] = useState(false);
@@ -51,17 +56,58 @@ export default function GamePage({ user }) {
    // Socket Connection
 useEffect(() => {
     function handleRoleAssigned(data) {
-        initialSession.current = data.session;
+        if (enteredRef.current && data.session?.exited) {
+            handleGameExited();
+            return;
+        }
 
-        setPlayerRole(data.playerRole);
+        const mode = enteredRef.current ? 'continue' : entryMode;
 
-        handleGameState(data.session);
+        socket.timeout(10000).emit(
+            'game:enter',
+            { mode },
+            (error, response) => {
 
-        console.log('Assigned role:', data.playerRole);
-        console.log('Team ID:', data.teamId);
+                if (error || !response?.success) {
+
+                    navigate('/', {
+                        replace: true,
+                        state: {
+                            gameError: response?.message ||
+                                'Unable to enter the game.'
+                        }
+                    });
+
+                    return;
+                }
+
+                enteredRef.current = true;
+
+                initialSession.current = response.session;
+
+                setPlayerRole(data.playerRole);
+
+                gameRef.current?.registry.set(
+                    'session',
+                    response.session
+                );
+
+                handleGameState(response.session);
+
+                if (mode === 'new') {
+                    navigate('/game?mode=continue', {
+                        replace: true
+                    });
+                }
+
+                console.log('Assigned role:', data.playerRole);
+                console.log('Team ID:', data.teamId);
+            }
+        );
     }
     
     function handleGameState(data) {
+        if (!enteredRef.current || !data) return;
         const paused = data.bothPaused === true;
 
         pausedRef.current = paused;
@@ -83,6 +129,7 @@ useEffect(() => {
     socket.on('game:role-assigned', handleRoleAssigned);
 
     function handleGameExited() {
+        enteredRef.current = false;
         pausedRef.current = false;
 
         setIsPaused(false);

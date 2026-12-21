@@ -62,6 +62,10 @@ export default class MultiplayerSystem {
             }
         };
 
+        if (!this.local?.body || !this.remote?.body) {
+            return;
+        }
+
         this.restore = s => {
 
             if (!s) return;
@@ -75,7 +79,7 @@ export default class MultiplayerSystem {
                 const p = s.positions?.[role];
 
                 if (p?.scene === this.key) {
-                    scene[role].body.reset(p.x, p.y);
+                    scene[role]?.body?.reset(p.x, p.y);
                 }
             }
 
@@ -90,12 +94,14 @@ export default class MultiplayerSystem {
 
         this.restore(scene.registry.get('session'));
 
-        scene.events.once('shutdown', () => {
-
+        const cleanup = () => {
             socket.off('player:moved', this.moved);
             socket.off('game:state', this.state);
             socket.off('game:role-assigned', this.reconnect);
-        });
+        };
+
+        scene.events.once('shutdown', cleanup);
+        scene.events.once('destroy', cleanup);
     }
 
     isPaused() {

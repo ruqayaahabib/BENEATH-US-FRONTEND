@@ -12,6 +12,7 @@ class BloodGameSystem {
         this.pending = false;
         this.paused = false;
         this.readyRequested = false;
+        this.inBloodRoom = false;
 
         socket.on('blood:state', v => this.receive(v));
 
@@ -35,16 +36,24 @@ class BloodGameSystem {
     }
 
     syncPause(session) {
-
         if (!session) return;
 
         this.paused = session.bothPaused === true;
 
-        if (
-            session.scene !== 'BloodRoomAScene' &&
-            session.scene !== 'BloodRoomBScene'
-        ) {
+        this.inBloodRoom =
+            session.scene === 'BloodRoomAScene' ||
+            session.scene === 'BloodRoomBScene';
+
+        if (!this.inBloodRoom) {
+
             this.readyRequested = false;
+            this.pending = false;
+            this.view = null;
+            this.state = { status: 'waiting' };
+
+            this.notify();
+
+            return;
         }
 
         if (!this.paused && this.readyRequested) {
@@ -56,7 +65,7 @@ class BloodGameSystem {
 
     receive(v) {
 
-        if (!v) return;
+        if (!v || !this.inBloodRoom) return;
 
         this.view = v;
         this.state = { status: v.status };
@@ -82,7 +91,7 @@ class BloodGameSystem {
 
     refresh() {
 
-        if (socket.connected) {
+        if (socket.connected && this.inBloodRoom) {
 
             socket.timeout(5000).emit('blood:get', (err, v) => {
 
