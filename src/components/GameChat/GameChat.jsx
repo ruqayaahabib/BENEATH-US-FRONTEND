@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import './GameChat.css'
 import socket from '../../services/socket'
 
-export default function GameChat({ user }) {
+export default function GameChat({ user, isPaused }) {
     const [isOpen, setIsOpen] = useState(false)
     const [message, setMessage] = useState('')
     const [messages, setMessages] = useState([])
@@ -15,6 +15,13 @@ export default function GameChat({ user }) {
     const pendingMessage = useRef(null)
     const receivedIds = useRef(new Set())
     const messagesEnd = useRef(null)
+    const historyVersion = useRef(0)
+
+    useEffect(() => {
+        if (isPaused) {
+            setIsOpen(false)
+        }
+    }, [isPaused])
 
     // Detect Blood Trial and block chat
     useEffect(() => {
@@ -59,9 +66,15 @@ export default function GameChat({ user }) {
     // Open and close chat
     useEffect(() => {
         function handleKeyDown(event) {
-            if (isChatBlocked) return
+            if (isChatBlocked || isPaused) return
+
             if (event.key === 'Escape') {
-                setIsOpen(false)
+                if (isOpen) {
+                    event.preventDefault()
+                    event.stopPropagation()
+                    setIsOpen(false)
+                }
+
                 return
             }
 
@@ -81,14 +94,14 @@ export default function GameChat({ user }) {
         return () => {
             window.removeEventListener('keydown', handleKeyDown, true)
         }
-    }, [isChatBlocked])
+    }, [isChatBlocked, isOpen, isPaused])
 
     // Automatically scroll to the latest message
     useEffect(() => {
         messagesEnd.current?.scrollIntoView({
             block: 'nearest'
         })
-    }, [messages, isOpen])
+    }, [messages, isOpen, isPaused])
 
     // Receive messages
     useEffect(() => {
@@ -133,25 +146,6 @@ export default function GameChat({ user }) {
 
         function handleChatReady() {
             setConnectionStatus('connected')
-
-            // Retrieve saved chat messages
-            socket.timeout(5000).emit('get-chat-history', (err, history) => {
-                if (err) {
-                    setError('Could not load chat history.')
-                    return
-                }
-                // Register saved message IDs
-                history.forEach(item => receivedIds.current.add(item.id))
-                // Merge saved and received messages without duplicates
-                setMessages(previous => {
-                    const merged = new Map()
-
-                    history.forEach(item => merged.set(item.id, item))
-                    previous.forEach(item => merged.set(item.id, item))
-
-                    return Array.from(merged.values())
-                })
-            })
         }
 
         function handleChatUnavailable() {
@@ -159,6 +153,9 @@ export default function GameChat({ user }) {
         }
         // Clear chat history
         function handleChatCleared() {
+            historyVersion.current += 1
+            sendingRef.current = false
+            setIsSending(false)
             setMessages([])
             setUnreadCount(0)
             receivedIds.current.clear()
@@ -167,6 +164,12 @@ export default function GameChat({ user }) {
             setError('')
         }
         function handleDisconnect() {
+            historyVersion.current += 1
+            setMessages([])
+            setUnreadCount(0)
+            receivedIds.current.clear()
+            sendingRef.current = false
+            setIsSending(false)
             setIsChatBlocked(true)
             setIsOpen(false)
             setConnectionStatus(
@@ -211,6 +214,56 @@ export default function GameChat({ user }) {
         }
     }, [])
 
+    useEffect(() => {
+        if (
+            isChatBlocked ||
+            !socket.connected ||
+            connectionStatus !== 'connected'
+        ) return
+
+        let cancelled = false
+        const version = historyVersion.current
+
+        socket.timeout(5000).emit(
+            'get-chat-history',
+            (err, history) => {
+
+                if (
+                    cancelled ||
+                    version !== historyVersion.current
+                ) return
+
+                if (err || !Array.isArray(history)) {
+                    setError('Could not load chat history.')
+                    return
+                }
+
+                history.forEach(item =>
+                    receivedIds.current.add(item.id)
+                )
+
+                setMessages(previous => {
+                    const merged = new Map()
+
+                    history.forEach(item =>
+                        merged.set(item.id, item)
+                    )
+
+                    previous.forEach(item =>
+                        merged.set(item.id, item)
+                    )
+
+                    return Array.from(merged.values())
+                })
+            }
+        )
+
+        return () => {
+            cancelled = true
+        }
+
+    }, [connectionStatus, isChatBlocked])
+
     // Send message
     function handleSend(event) {
         event.preventDefault()
@@ -233,10 +286,12 @@ export default function GameChat({ user }) {
             }
         }
         const messageId = pendingMessage.current.id
+        const version = historyVersion.current
         socket.timeout(5000).emit('send-message', {
             id: messageId,
             text: text
         }, (err, response) => {
+            if (version !== historyVersion.current) return
             sendingRef.current = false
             setIsSending(false)
 
@@ -250,7 +305,7 @@ export default function GameChat({ user }) {
         })
     }
     // Hide chat during Blood Trial
-    if (isChatBlocked) return null
+    if (isChatBlocked || isPaused) return null
 
     return (
         <div className="game-chat">
