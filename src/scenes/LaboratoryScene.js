@@ -6,6 +6,7 @@ import RoomTimerSystem from '../systems/RoomTimerSystem';
 import LaboratoryPuzzleSystem from '../systems/LaboratoryPuzzleSystem'
 import LaboratoryAnalyzerUI from '../systems/LaboratoryAnalyzerUI'
 import LaboratoryTerminalUI from '../systems/LaboratoryTerminalUI'
+import PauseSystem from '../systems/PauseSystem'
 
 export default class LaboratoryScene extends Phaser.Scene {
 
@@ -357,6 +358,8 @@ export default class LaboratoryScene extends Phaser.Scene {
         })
 
         // Laboratory puzzle system
+        // After a restart (TRY AGAIN), forget the old analyzer so the puzzle doesn't draw on it
+        this.analyzerUI = null
         this.puzzleSystem = new LaboratoryPuzzleSystem(this)
 
         // Compound analyzer interface
@@ -376,6 +379,7 @@ export default class LaboratoryScene extends Phaser.Scene {
 
         // Move to the next hallway after solving the puzzle
         this.multiplayerSystem = new MultiplayerSystem(this);
+        this.pauseSystem = new PauseSystem(this)
         this.events.on('terminalSolved', () => { this.multiplayerSystem.setReady(true); });
 
         // Experiment completion dialogue
@@ -518,6 +522,11 @@ export default class LaboratoryScene extends Phaser.Scene {
 
     update(time) {
         this.multiplayerSystem.update(time);
+        if (this.pauseSystem.update()) {
+            this.footsteps.stop();
+            return;
+        }
+
         if (
             this.isTransitioning ||
             this.puzzleSystem.isSolved ||

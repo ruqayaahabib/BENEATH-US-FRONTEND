@@ -77,6 +77,9 @@ export default class MazePanelSystem {
     accessGranted(playerName) {
         this.isUnlocked = true;
         this.survivor = playerName;
+        if (!this.scene.mazeSync?.isRestoring) {
+            this.scene.puzzleCorrectSound.play();
+        }
 
         this.setStatus('ACCESS GRANTED', '#79ff36');
 

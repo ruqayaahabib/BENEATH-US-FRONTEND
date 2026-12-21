@@ -7,6 +7,7 @@ export default class MazeCreatureSystem {
         this.target = null;            // follower: where Player 1's laptop says the creature is
         this.isActive = true;          // set to false to stop the creature (e.g. ending)
         this.isChasing = false;        // true while it is chasing in the dark
+        this.catchPending = false;
         this.restUntil = 0;            // no blackouts until this time (see rest())
 
         // Grid used to find a path through the maze (one cell = 16 x 16 pixels)
@@ -517,6 +518,9 @@ export default class MazeCreatureSystem {
 
     // Call every frame: eyes, chasing and catching
     update() {
+        if (this.scene.registry.get('isPaused') === true || this.catchPending) {
+            return;
+        }
         // Player 2's laptop: just follow Player 1's creature (Player 1 decides who gets caught)
         if (!this.isLeader) {
             if (this.isActive) {
@@ -557,15 +561,21 @@ export default class MazeCreatureSystem {
         );
 
         if (caught) {
-            // Stop hunting straight away, then tell the server who was caught.
-            // The server tells both laptops, and both show the jump-scare + Game Over.
-            this.isActive = false;
-            this.isChasing = false;
-            this.blackoutTimer?.remove();
+            this.catchPending = true;
+
             caught.walkTween?.stop();
+            caught.isMoving = false;
 
             const victim = this.closestPlayer(caught);
-            this.scene.mazeSync.caught(victim === this.scene.player1 ? 'player1' : 'player2');
+
+            this.scene.mazeSync.caught(
+                victim === this.scene.player1 ? 'player1' : 'player2',
+                success => {
+                    if (!success) {
+                        this.catchPending = false;
+                    }
+                }
+            );
         }
     }
 
@@ -574,6 +584,7 @@ export default class MazeCreatureSystem {
     catchPlayer(creature, victim = null) {
         this.isActive = false;
         this.isChasing = false;
+        this.catchPending = false;
         this.blackoutTimer?.remove();
 
         this.creatures.forEach(c => {
@@ -584,6 +595,12 @@ export default class MazeCreatureSystem {
         const scene = this.scene;
         scene.isCaught = true;
         scene.stopPlayers();
+        // Stop all gameplay audio
+        scene.stopMazeAudio();
+
+        // Creature attack sound
+        scene.attackSound.stop();
+        scene.attackSound.play();
 
         console.log('The creature caught a player');
 

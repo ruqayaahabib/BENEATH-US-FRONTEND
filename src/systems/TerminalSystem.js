@@ -194,7 +194,8 @@ scene.events.once('shutdown', () => {
             scene.add.image(
                 width / 2,
                 height / 2,
-                'terminalPanel'
+                'terminalPanel',
+                '__BASE' // the whole panel (not a button frame)
             )
         );
 

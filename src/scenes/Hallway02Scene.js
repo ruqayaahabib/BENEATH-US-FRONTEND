@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import HallwayDialogueSystem from '../systems/HallwayDialogueSystem';
 import ShutterSystem from '../systems/ShutterSystem';
 import GasSystem from '../systems/GasSystem';
+import PauseSystem from '../systems/PauseSystem';
 
 export default class Hallway02Scene extends Phaser.Scene {
     constructor() {
@@ -362,6 +363,7 @@ export default class Hallway02Scene extends Phaser.Scene {
         this.localPlayer = this[this.playerRole];
         this.remotePlayer = this[this.playerRole === 'player1' ? 'player2' : 'player1'];
         this.multiplayerSystem = new MultiplayerSystem(this);
+        this.pauseSystem = new PauseSystem(this);
         // Prevent movement during fade-in
         this.isEntering = true;
 
@@ -384,6 +386,13 @@ export default class Hallway02Scene extends Phaser.Scene {
     update(time) {
         if (this.isEntering || this.isTransitioning) {
             this.footsteps.stop();
+            return;
+        }
+
+        if (this.pauseSystem.update()) {
+            this.footsteps.stop();
+            this.metalEcho.stop();
+            this.multiplayerSystem.update(time);
             return;
         }
 

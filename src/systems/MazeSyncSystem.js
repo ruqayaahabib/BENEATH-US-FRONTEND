@@ -21,6 +21,11 @@ export default class MazeSyncSystem {
 
         // Player 2's laptop: creature + lights from Player 1's laptop
         this.onCreature = data => {
+
+            if (scene.registry.get('isPaused') === true) {
+                return;
+            }
+
             if (!this.isLeader) {
                 scene.creatureSystem.applyState(data);
             }
@@ -38,7 +43,10 @@ export default class MazeSyncSystem {
         });
 
         // Show anything that already happened (e.g. after a page reload)
+        this.isRestoring = true;
+        scene.mazeSync = this;
         this.apply(startState);
+        this.isRestoring = false;
     }
 
     // ---- Ask the server (it checks, then tells both laptops) ----
@@ -60,8 +68,21 @@ export default class MazeSyncSystem {
     }
 
     // Player 1's laptop: the creature caught someone
-    caught(victim) {
-        socket.emit('maze:caught', { victim });
+    caught(victim, onResult) {
+        if (
+            !socket.connected ||
+            this.scene.registry.get('isPaused') === true
+        ) {
+            onResult?.(false);
+            return;
+        }
+
+        socket.timeout(5000).emit('maze:caught', {
+            victim
+        }, (error, response) => {
+
+            onResult?.(!error && response?.success === true);
+        });
     }
 
     retry() {
@@ -70,18 +91,23 @@ export default class MazeSyncSystem {
 
     // Someone used the walkie-talkie: the server tells both laptops
     useRadio() {
-        // Pressing Z twice quickly should only play it once
-        if (this.radioPending) {
+        if (this.radioPending || !socket.connected || this.scene.registry.get('isPaused') === true) {
             return;
         }
 
         this.radioPending = true;
-        socket.emit('maze:radio');
+
+        socket.timeout(5000).emit('maze:radio', {}, (error, response) => {
+
+            if (error || !response?.success) {
+                this.radioPending = false;
+            }
+        });
     }
 
     // Player 1's laptop: send the creature and the lights (about 12 times a second)
     update(time) {
-        if (!this.isLeader || !socket.connected || time - this.lastStream < 80) {
+        if (this.scene.registry.get('isPaused') === true || !this.isLeader || !socket.connected || time - this.lastStream < 80) {
             return;
         }
 

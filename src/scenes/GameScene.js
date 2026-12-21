@@ -5,6 +5,8 @@ import GraveSystem from '../systems/GraveSystem';
 import TerminalSystem from '../systems/TerminalSystem';
 import DoorSystem from '../systems/DoorSystem';
 import MultiplayerSystem from '../systems/MultiplayerSystem';
+import PauseSystem from '../systems/PauseSystem';
+
 
 export default class GameScene extends Phaser.Scene {
     constructor() {
@@ -392,6 +394,7 @@ export default class GameScene extends Phaser.Scene {
         );
         // Multiplayer synchronization
         this.multiplayerSystem = new MultiplayerSystem(this);
+        this.pauseSystem = new PauseSystem(this);
     }
 
     update(time) {
@@ -401,6 +404,11 @@ export default class GameScene extends Phaser.Scene {
             return;
         }
         this.multiplayerSystem.update(time);
+
+        if (this.pauseSystem.update()) {
+            this.footsteps.stop();
+            return;
+        }
 
         // Terminal is active
         if (this.terminalSystem.isActive) {
@@ -573,8 +581,8 @@ export default class GameScene extends Phaser.Scene {
 
             this.graveSystem.open(nearbyGrave);
 
-        // Tell the timer this grave was read (by either player)
-        this.roomTimer.hintSeen(`Grave${nearbyGrave.id}`);
+            // Tell the timer this grave was read (by either player)
+            this.roomTimer.hintSeen(`Grave${nearbyGrave.id}`);
 
             return;
         }
@@ -591,10 +599,10 @@ export default class GameScene extends Phaser.Scene {
                 'Every choice has a consequence.',
                 'Find your way out... together.'
             ], 'UNKNOWN');
-    
-        // The TV counts as a hint for the timer
-        this.roomTimer.hintSeen('TV');
-    }
+
+            // The TV counts as a hint for the timer
+            this.roomTimer.hintSeen('TV');
+        }
     }
 
     // Stop both players

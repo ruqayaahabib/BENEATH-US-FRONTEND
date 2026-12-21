@@ -125,6 +125,7 @@ export default class MazeEndingSystem {
         const scene = this.scene;
 
         this.isPlaying = true;
+        scene.stopMazeAudio();
         this.survivorName = survivorName;
         this.leftBehindName = survivorName === 'player1' ? 'player2' : 'player1';
 
@@ -171,6 +172,8 @@ export default class MazeEndingSystem {
         // 3. In the dark, the creature takes the player left behind
         scene.time.delayedCall(4500, () => {
             const leftBehind = scene[this.leftBehindName];
+            scene.attackSound.stop();
+            scene.attackSound.play();
 
             scene.cameras.main.shake(500, 0.012);
             scene.cameras.main.flash(250, 120, 0, 0);

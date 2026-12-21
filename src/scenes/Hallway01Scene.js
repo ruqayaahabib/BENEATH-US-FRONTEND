@@ -1,6 +1,7 @@
 import MultiplayerSystem from '../systems/MultiplayerSystem';
 import Phaser from 'phaser';
 import HallwayDialogueSystem from '../systems/HallwayDialogueSystem';
+import PauseSystem from '../systems/PauseSystem';
 
 export default class Hallway01Scene extends Phaser.Scene {
     constructor() {
@@ -230,6 +231,7 @@ export default class Hallway01Scene extends Phaser.Scene {
         this.localPlayer = this[this.playerRole];
         this.remotePlayer = this[this.playerRole === 'player1' ? 'player2' : 'player1'];
         this.multiplayerSystem = new MultiplayerSystem(this);
+        this.pauseSystem = new PauseSystem(this);
         // Prevent movement during fade-in
         this.isEntering = true;
 
@@ -264,6 +266,12 @@ export default class Hallway01Scene extends Phaser.Scene {
             return;
         }
 
+        if (this.pauseSystem.update()) {
+            this.footsteps.stop();
+            this.metalEcho.stop();
+            this.multiplayerSystem.update(time);
+            return;
+        }
         const speed = 100;
         this.localPlayer.setVelocity(0);
         for (const [direction, x, y] of [['left', -1, 0], ['right', 1, 0], ['up', 0, -1], ['down', 0, 1]]) {
@@ -296,9 +304,7 @@ export default class Hallway01Scene extends Phaser.Scene {
 
         this.multiplayerSystem.update(time);
         // Follow Player 1 horizontally
-        this.cameras.main.scrollX =
-            this.localPlayer.x -
-            this.cameras.main.width / 2;
+        this.cameras.main.scrollX = this.localPlayer.x - this.cameras.main.width / 2;
 
         // Check automatic dialogue triggers
         if (this.hallwayDialogue) {
