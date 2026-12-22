@@ -117,8 +117,8 @@ export default class GameScene extends Phaser.Scene {
 
         // Create Player 1
         this.player1 = this.physics.add.sprite(
-            350,
-            300,
+            200,
+            250,
             'player1',
             1
         );
@@ -129,8 +129,8 @@ export default class GameScene extends Phaser.Scene {
 
         // Create Player 2
         this.player2 = this.physics.add.sprite(
-            450,
-            300,
+            150,
+            250,
             'player2',
             1
         );
