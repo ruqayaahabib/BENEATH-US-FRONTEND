@@ -7,6 +7,7 @@ import DoorSystem from '../systems/DoorSystem';
 import MultiplayerSystem from '../systems/MultiplayerSystem';
 import PauseSystem from '../systems/PauseSystem';
 import HallwayDialogueSystem from '../systems/HallwayDialogueSystem';
+import socket from '../services/socket';
 
 
 export default class GameScene extends Phaser.Scene {
@@ -386,11 +387,16 @@ export default class GameScene extends Phaser.Scene {
         this.multiplayerSystem = new MultiplayerSystem(this);
         this.pauseSystem = new PauseSystem(this);
         // Opening sequence
-        this.isOpening = false;
+        const opening = this.registry.get('session')?.opening;
 
-        if (this.registry.get('isNewGame')) {
-            this.registry.set('isNewGame', false);
-            this.isOpening = true;
+        this.isOpening = Boolean(
+            opening && (!opening.player1 || !opening.player2)
+        );
+
+        this.openingStarted = false;
+        this.openingReported = false;
+
+        if (this.isOpening && !opening[this.playerRole]) {
 
             this.openingDialogue = new HallwayDialogueSystem(
                 this,
@@ -471,9 +477,30 @@ export default class GameScene extends Phaser.Scene {
             this.footsteps.stop();
             this.interactionText.setVisible(false);
 
+            const opening = this.registry.get('session')?.opening;
+
             if (
                 this.openingStarted &&
-                !this.openingDialogue.isActive
+                !this.openingDialogue?.isActive &&
+                !this.openingReported &&
+                socket.connected
+            ) {
+                this.openingReported = true;
+
+                socket.timeout(5000).emit(
+                    'opening:done',
+                    {},
+                    (error, response) => {
+                        if (error || !response?.success) {
+                            this.openingReported = false;
+                        }
+                    }
+                );
+            }
+
+            if (
+                opening?.player1 &&
+                opening?.player2
             ) {
                 this.isOpening = false;
             }
