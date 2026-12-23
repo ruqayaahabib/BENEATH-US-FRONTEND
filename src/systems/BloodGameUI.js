@@ -1,3 +1,4 @@
+import AudioSystem from './AudioSystem';
 export default class BloodGameUI {
     constructor(scene, gameSystem, playerId) {
         this.scene = scene;
@@ -293,7 +294,7 @@ export default class BloodGameUI {
             if (!button.enabled || !this.isActive) {
                 return;
             }
-            this.scene.sound.play('menuButtonClick', {
+            AudioSystem.play(this.scene.sound, 'menuButtonClick', {
                 volume: 0.25
             });
             callback();
@@ -373,7 +374,7 @@ export default class BloodGameUI {
         this.scene.footsteps.stop();
 
         this.scene.heartbeat.setRate(1);
-        this.scene.heartbeat.setVolume(0.15);
+        AudioSystem.setVolume(this.scene.heartbeat, 0.15);
 
         if (!this.scene.heartbeat.isPlaying) {
             this.scene.heartbeat.play();
@@ -441,7 +442,8 @@ export default class BloodGameUI {
             1 + intensity * 0.6
         );
 
-        this.scene.heartbeat.setVolume(
+        AudioSystem.setVolume(
+            this.scene.heartbeat,
             0.15 + intensity * 0.15
         );
 

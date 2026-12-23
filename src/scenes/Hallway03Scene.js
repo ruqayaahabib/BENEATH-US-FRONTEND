@@ -2,6 +2,7 @@ import MultiplayerSystem from '../systems/MultiplayerSystem';
 import Phaser from 'phaser';
 import HallwayDialogueSystem from '../systems/HallwayDialogueSystem';
 import PauseSystem from '../systems/PauseSystem';
+import AudioSystem from '../systems/AudioSystem';
 
 // Hallway 03: Blood Rooms -> Maze
 // Player 1 comes in from Blood Room A (top-left door),
@@ -72,7 +73,7 @@ export default class Hallway03Scene extends Phaser.Scene {
         this.exitZone = null;
         this.hallwayDialogue = null;
         // Background ambience
-        this.hallwayAmbience = this.sound.add('hallwayAmbience', {
+        this.hallwayAmbience = AudioSystem.add(this.sound, 'hallwayAmbience', {
             loop: true,
             volume: 0.15
         });
@@ -80,20 +81,20 @@ export default class Hallway03Scene extends Phaser.Scene {
         this.hallwayAmbience.play();
 
         // Footsteps
-        this.footsteps = this.sound.add('footsteps', {
+        this.footsteps = AudioSystem.add(this.sound, 'footsteps', {
             loop: true,
             volume: 0.2
         });
 
         // Door sound
-        this.doorSound = this.sound.add('doorOpenSound', {
+        this.doorSound = AudioSystem.add(this.sound, 'doorOpenSound', {
             volume: 0.25
         });
 
         this.doorSoundPlayed = false;
 
         // Random metallic echoes
-        this.metalEcho = this.sound.add('metalEcho', {
+        this.metalEcho = AudioSystem.add(this.sound, 'metalEcho', {
             volume: 0.1
         });
 

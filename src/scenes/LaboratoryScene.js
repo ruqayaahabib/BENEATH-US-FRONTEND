@@ -7,6 +7,7 @@ import LaboratoryPuzzleSystem from '../systems/LaboratoryPuzzleSystem'
 import LaboratoryAnalyzerUI from '../systems/LaboratoryAnalyzerUI'
 import LaboratoryTerminalUI from '../systems/LaboratoryTerminalUI'
 import PauseSystem from '../systems/PauseSystem'
+import AudioSystem from '../systems/AudioSystem';
 
 export default class LaboratoryScene extends Phaser.Scene {
 
@@ -89,14 +90,14 @@ export default class LaboratoryScene extends Phaser.Scene {
 
 
     create() {
-        this.labAmbience = this.sound.add('labAmbience', {
+        this.labAmbience = AudioSystem.add(this.sound, 'labAmbience', {
             loop: true,
             volume: 0.15
         });
 
         this.labAmbience.play();
 
-        this.footsteps = this.sound.add('footsteps', {
+        this.footsteps = AudioSystem.add(this.sound, 'footsteps', {
             loop: true,
             volume: 0.2
         });
