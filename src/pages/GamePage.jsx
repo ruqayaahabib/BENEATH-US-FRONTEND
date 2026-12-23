@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';import Phaser from 'phaser';
+import { useEffect, useRef, useState } from 'react'; import Phaser from 'phaser';
 import GameChat from '../components/GameChat/GameChat'
 import socket from '../services/socket'
 import { useNavigate, useLocation } from 'react-router'
@@ -18,6 +18,7 @@ export default function GamePage({ user }) {
     const gameContainer = useRef(null);
     const [playerRole, setPlayerRole] = useState(null);
     const initialSession = useRef(null);
+    const isNewGame = useRef(false);
     const gameRef = useRef(null);
     const pausedRef = useRef(false);
     const enteredRef = useRef(false);
@@ -54,102 +55,104 @@ export default function GamePage({ user }) {
     }, [timeExpired, playerRole]);
 
 
-   // Socket Connection
-useEffect(() => {
-    function handleRoleAssigned(data) {
-        if (enteredRef.current && data.session?.exited) {
-            handleGameExited();
-            return;
+    // Socket Connection
+    useEffect(() => {
+        function handleRoleAssigned(data) {
+            if (enteredRef.current && data.session?.exited) {
+                handleGameExited();
+                return;
+            }
+
+            const mode = enteredRef.current ? 'continue' : entryMode;
+
+            socket.timeout(10000).emit(
+                'game:enter',
+                { mode },
+                (error, response) => {
+
+                    if (error || !response?.success) {
+
+                        navigate('/', {
+                            replace: true,
+                            state: {
+                                gameError: response?.message ||
+                                    'Unable to enter the game.'
+                            }
+                        });
+
+                        return;
+                    }
+                    if (!enteredRef.current) {
+                        isNewGame.current = mode === 'new';
+                    }
+                    enteredRef.current = true;
+
+                    initialSession.current = response.session;
+
+                    setPlayerRole(data.playerRole);
+
+                    gameRef.current?.registry.set(
+                        'session',
+                        response.session
+                    );
+
+                    handleGameState(response.session);
+
+                    if (mode === 'new') {
+                        navigate('/game?mode=continue', {
+                            replace: true
+                        });
+                    }
+
+                    console.log('Assigned role:', data.playerRole);
+                    console.log('Team ID:', data.teamId);
+                }
+            );
         }
 
-        const mode = enteredRef.current ? 'continue' : entryMode;
+        function handleGameState(data) {
+            if (!enteredRef.current || !data) return;
+            const paused = data.bothPaused === true;
 
-        socket.timeout(10000).emit(
-            'game:enter',
-            { mode },
-            (error, response) => {
+            pausedRef.current = paused;
 
-                if (error || !response?.success) {
+            setIsPaused(paused);
+            setBothPaused(paused);
 
-                    navigate('/', {
-                        replace: true,
-                        state: {
-                            gameError: response?.message ||
-                                'Unable to enter the game.'
-                        }
-                    });
+            gameRef.current?.registry.set('isPaused', paused);
 
-                    return;
-                }
+            const expired =
+                data.timer?.scene === data.scene &&
+                data.timer?.expired === true;
 
-                enteredRef.current = true;
+            setTimeExpired(expired);
+        }
 
-                initialSession.current = response.session;
+        socket.on('game:state', handleGameState);
 
-                setPlayerRole(data.playerRole);
+        socket.on('game:role-assigned', handleRoleAssigned);
 
-                gameRef.current?.registry.set(
-                    'session',
-                    response.session
-                );
+        function handleGameExited() {
+            enteredRef.current = false;
+            pausedRef.current = false;
 
-                handleGameState(response.session);
+            setIsPaused(false);
+            setBothPaused(false);
 
-                if (mode === 'new') {
-                    navigate('/game?mode=continue', {
-                        replace: true
-                    });
-                }
+            navigate('/');
+        }
 
-                console.log('Assigned role:', data.playerRole);
-                console.log('Team ID:', data.teamId);
-            }
-        );
-    }
+        socket.on('game:exited', handleGameExited);
 
-    function handleGameState(data) {
-        if (!enteredRef.current || !data) return;
-        const paused = data.bothPaused === true;
+        socket.connect();
 
-        pausedRef.current = paused;
-
-        setIsPaused(paused);
-        setBothPaused(paused);
-
-        gameRef.current?.registry.set('isPaused', paused);
-
-        const expired =
-            data.timer?.scene === data.scene &&
-            data.timer?.expired === true;
-
-        setTimeExpired(expired);
-    }
-
-    socket.on('game:state', handleGameState);
-
-    socket.on('game:role-assigned', handleRoleAssigned);
-
-    function handleGameExited() {
-        enteredRef.current = false;
-        pausedRef.current = false;
-
-        setIsPaused(false);
-        setBothPaused(false);
-
-        navigate('/');
-    }
-
-    socket.on('game:exited', handleGameExited);
-
-    socket.connect();
-
-    return () => {
-        socket.off('game:role-assigned', handleRoleAssigned);
-        socket.off('game:state', handleGameState);
-        socket.off('game:exited', handleGameExited);
-        socket.disconnect();
-    };
-}, []);
+        return () => {
+            socket.off('game:role-assigned', handleRoleAssigned);
+            socket.off('game:state', handleGameState);
+            socket.off('game:exited', handleGameExited);
+            socket.disconnect();
+        };
+    }, []);
 
     useEffect(() => {
         if (!playerRole) return;
@@ -180,6 +183,7 @@ useEffect(() => {
                     game.registry.set('playerRole', playerRole);
                     game.registry.set('session', initialSession.current);
                     game.registry.set('isPaused', pausedRef.current);
+                    game.registry.set('isNewGame', isNewGame.current);
                 }
             },
             scene: [
@@ -189,7 +193,7 @@ useEffect(() => {
                 Hallway02Scene,
                 BloodRoomAScene,
                 BloodRoomBScene,
-                 Hallway03Scene,
+                Hallway03Scene,
                 MazeScene,
                 GameOverScene
             ]
@@ -197,7 +201,7 @@ useEffect(() => {
 
         const key = initialSession.current?.scene;
         const index = config.scene.findIndex(Scene => new Scene().sys.settings.key === key);
-        if (index > 0) config.scene.unshift(config.scene.splice(index,1)[0]);
+        if (index > 0) config.scene.unshift(config.scene.splice(index, 1)[0]);
         const game = new Phaser.Game(config);
         gameRef.current = game;
         game.registry.set('playerRole', playerRole);
@@ -240,8 +244,8 @@ useEffect(() => {
                 }}
             />
 
-            <GameChat user={user} isPaused={isPaused}/>
-            {isPaused && !timeExpired &&  (
+            <GameChat user={user} isPaused={isPaused} />
+            {isPaused && !timeExpired && (
                 <PauseMenu
                     onResume={handleResume}
                     onExit={handleExit}

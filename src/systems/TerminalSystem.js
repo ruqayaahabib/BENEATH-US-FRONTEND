@@ -17,19 +17,19 @@ export default class TerminalSystem {
         this.isSolved = false;
 
         this.isSubmitting = false;
-this.isDestroyed = false;
+        this.isDestroyed = false;
 
         // Button definitions
         this.buttonDefinitions = [
-            { id: 'skull', symbol: '☠', x: 474, y: 594, width: 176, height: 108 },
-            { id: 'crescent', symbol: '☾', x: 671, y: 594, width: 176, height: 108 },
-            { id: 'triangle', symbol: '△', x: 865, y: 594, width: 176, height: 108 },
-            { id: 'cross', symbol: '✕', x: 1065, y: 594, width: 176, height: 108 },
+            { id: 'triangle', symbol: '△', x: 474, y: 594, width: 176, height: 108 },
+            { id: 'sun', symbol: '☀', x: 671, y: 594, width: 176, height: 108 },
+            { id: 'crucifix', symbol: '†', x: 865, y: 594, width: 176, height: 108 },
+            { id: 'diamond', symbol: '◇', x: 1065, y: 594, width: 176, height: 108 },
 
-            { id: 'diamond', symbol: '◇', x: 474, y: 720, width: 176, height: 112 },
-            { id: 'circleCross', symbol: '⊕', x: 671, y: 720, width: 176, height: 112 },
-            { id: 'sun', symbol: '☀', x: 865, y: 720, width: 176, height: 112 },
-            { id: 'crucifix', symbol: '†', x: 1065, y: 720, width: 176, height: 112 },
+            { id: 'circleCross', symbol: '⊕', x: 474, y: 720, width: 176, height: 112 },
+            { id: 'cross', symbol: '✕', x: 671, y: 720, width: 176, height: 112 },
+            { id: 'skull', symbol: '☠', x: 865, y: 720, width: 176, height: 112 },
+            { id: 'crescent', symbol: '☾', x: 1065, y: 720, width: 176, height: 112 },
 
             { id: 'delete', x: 492, y: 850, width: 254, height: 94 },
             { id: 'reset', x: 768, y: 850, width: 254, height: 94 },
@@ -116,36 +116,36 @@ this.isDestroyed = false;
 
         this.createOverlay();
         // Listen for shared puzzle completion
-this.handlePuzzleSolved = () => {
-    if (!this.isSolved && !this.isDestroyed) {
-        this.accessGranted();
-    }
-};
+        this.handlePuzzleSolved = () => {
+            if (!this.isSolved && !this.isDestroyed) {
+                this.accessGranted();
+            }
+        };
 
-socket.on(
-    'graveyard:solved',
-    this.handlePuzzleSolved
-);
+        socket.on(
+            'graveyard:solved',
+            this.handlePuzzleSolved
+        );
 
-// Retrieve existing puzzle progress
-socket.timeout(5000).emit(
-    'graveyard:get-state',
-    (error, data) => {
-        if (!error && data?.isSolved) {
-            this.handlePuzzleSolved();
-        }
-    }
-);
+        // Retrieve existing puzzle progress
+        socket.timeout(5000).emit(
+            'graveyard:get-state',
+            (error, data) => {
+                if (!error && data?.isSolved) {
+                    this.handlePuzzleSolved();
+                }
+            }
+        );
 
-// Clean up when leaving the room
-scene.events.once('shutdown', () => {
-    this.isDestroyed = true;
+        // Clean up when leaving the room
+        scene.events.once('shutdown', () => {
+            this.isDestroyed = true;
 
-    socket.off(
-        'graveyard:solved',
-        this.handlePuzzleSolved
-    );
-});
+            socket.off(
+                'graveyard:solved',
+                this.handlePuzzleSolved
+            );
+        });
     }
 
     // Convert artwork coordinates to screen coordinates
@@ -494,7 +494,7 @@ scene.events.once('shutdown', () => {
         if (!this.buttons[index]) return;
 
         // Lock puzzle after successful submission
-if (this.isSolved || this.isSubmitting) return;
+        if (this.isSolved || this.isSubmitting) return;
         this.selectButton(index);
         this.animateButton(index);
 
@@ -578,66 +578,66 @@ if (this.isSolved || this.isSubmitting) return;
 
     // Validate submitted sequence
     submitSequence() {
-    if (this.isSolved || this.isSubmitting) {
-        return;
-    }
+        if (this.isSolved || this.isSubmitting) {
+            return;
+        }
 
-    // Require all six symbols
-    if (this.selectedSymbols.length !== this.maxSymbols) {
+        // Require all six symbols
+        if (this.selectedSymbols.length !== this.maxSymbols) {
+            this.setStatus(
+                'INCOMPLETE SEQUENCE',
+                '#e4bd65'
+            );
+
+            this.flashStatus();
+
+            return;
+        }
+
+        if (!socket.connected) {
+            this.setStatus(
+                'CONNECTION LOST',
+                '#ff4141'
+            );
+
+            return;
+        }
+
+        this.isSubmitting = true;
+
         this.setStatus(
-            'INCOMPLETE SEQUENCE',
+            'VALIDATING SEQUENCE...',
             '#e4bd65'
         );
 
-        this.flashStatus();
+        // Submit sequence to the backend
+        socket.timeout(5000).emit(
+            'graveyard:submit',
+            [...this.selectedSymbols],
+            (error, response) => {
+                this.isSubmitting = false;
 
-        return;
-    }
+                if (this.isDestroyed || this.isSolved) {
+                    return;
+                }
 
-    if (!socket.connected) {
-        this.setStatus(
-            'CONNECTION LOST',
-            '#ff4141'
+                if (error) {
+                    this.setStatus(
+                        'CONNECTION ERROR',
+                        '#ff4141'
+                    );
+
+                    return;
+                }
+
+                if (response?.success) {
+                    this.handlePuzzleSolved();
+                } else {
+                    this.accessDenied();
+                }
+            }
         );
-
-        return;
     }
-
-    this.isSubmitting = true;
-
-    this.setStatus(
-        'VALIDATING SEQUENCE...',
-        '#e4bd65'
-    );
-
-    // Submit sequence to the backend
-    socket.timeout(5000).emit(
-        'graveyard:submit',
-        [...this.selectedSymbols],
-        (error, response) => {
-            this.isSubmitting = false;
-
-            if (this.isDestroyed || this.isSolved) {
-                return;
-            }
-
-            if (error) {
-                this.setStatus(
-                    'CONNECTION ERROR',
-                    '#ff4141'
-                );
-
-                return;
-            }
-
-            if (response?.success) {
-                this.handlePuzzleSolved();
-            } else {
-                this.accessDenied();
-            }
-        }
-    );
-}
 
     // Correct answer
     accessGranted() {
