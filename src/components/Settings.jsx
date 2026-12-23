@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import '../styles/HowToPlay.css'
 import '../styles/Settings.css'
+import AudioSystem from '../systems/AudioSystem'
 
 function Settings({ onClose }) {
 
@@ -19,6 +20,8 @@ function Settings({ onClose }) {
     useEffect(() => {
         localStorage.setItem('musicVolume', music)
         localStorage.setItem('soundVolume', sound)
+
+        AudioSystem.updateVolumes()
     }, [music, sound])
 
     useEffect(() => {

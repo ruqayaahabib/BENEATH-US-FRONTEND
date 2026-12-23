@@ -1,4 +1,6 @@
 import socket from '../services/socket';
+import AudioSystem from './AudioSystem';
+
 export default class LaboratoryPuzzleSystem {
 
     constructor(scene) {
@@ -48,14 +50,14 @@ export default class LaboratoryPuzzleSystem {
 
             // Correct reaction sound
             if (playSound && this.currentReaction > previousReaction) {
-                scene.sound.play('puzzleCorrect', {
+                AudioSystem.play(scene.sound, 'puzzleCorrect', {
                     volume: 0.25
                 });
             }
 
             // Door unlocking sound
             if (playSound && !previouslySolved && this.isSolved) {
-                scene.sound.play('doorOpenSound', {
+                AudioSystem.play(scene.sound, 'doorOpenSound', {
                     volume: 0.25
                 });
             }

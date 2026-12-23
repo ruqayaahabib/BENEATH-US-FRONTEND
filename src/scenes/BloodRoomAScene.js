@@ -5,6 +5,7 @@ import { bloodGame } from '../systems/BloodGameSystem';
 import LaboratoryUI from '../systems/LaboratoryUI';
 import socket from '../services/socket';
 import PauseSystem from '../systems/PauseSystem';
+import AudioSystem from '../systems/AudioSystem';
 
 export default class BloodRoomAScene extends Phaser.Scene {
 
@@ -81,7 +82,7 @@ export default class BloodRoomAScene extends Phaser.Scene {
         this.isTransitioning = false;
         this.isFadingOut = false;
         // Blood room ambience
-        this.bloodAmbience = this.sound.add('bloodAmbience', {
+        this.bloodAmbience = AudioSystem.add(this.sound, 'bloodAmbience', {
             loop: true,
             volume: 0.15
         });
@@ -89,24 +90,24 @@ export default class BloodRoomAScene extends Phaser.Scene {
         this.bloodAmbience.play();
 
         // Footsteps
-        this.footsteps = this.sound.add('footsteps', {
+        this.footsteps = AudioSystem.add(this.sound, 'footsteps', {
             loop: true,
             volume: 0.2
         });
 
         // Heartbeat
-        this.heartbeat = this.sound.add('heartbeat', {
+        this.heartbeat = AudioSystem.add(this.sound, 'heartbeat', {
             loop: true,
             volume: 0.15
         });
 
         // Blood extraction
-        this.extractionSound = this.sound.add('bloodExtraction', {
+        this.extractionSound = AudioSystem.add(this.sound, 'bloodExtraction', {
             volume: 0.25
         });
 
         // Door sound
-        this.doorSound = this.sound.add('doorOpenSound', {
+        this.doorSound = AudioSystem.add(this.sound, 'doorOpenSound', {
             volume: 0.25
         });
 

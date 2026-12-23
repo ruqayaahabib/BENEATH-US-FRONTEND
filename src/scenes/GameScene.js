@@ -8,6 +8,7 @@ import MultiplayerSystem from '../systems/MultiplayerSystem';
 import PauseSystem from '../systems/PauseSystem';
 import HallwayDialogueSystem from '../systems/HallwayDialogueSystem';
 import socket from '../services/socket';
+import AudioSystem from '../systems/AudioSystem';
 
 
 export default class GameScene extends Phaser.Scene {
@@ -80,12 +81,13 @@ export default class GameScene extends Phaser.Scene {
     }
 
     create() {
-        this.footsteps = this.sound.add('footsteps', {
+        this.footsteps = AudioSystem.add(this.sound, 'footsteps', {
             loop: true,
             volume: 0.2
         });
         this.isTransitioning = false;
-        this.graveyardAmbience = this.sound.add('graveyardAmbience', {
+        
+        this.graveyardAmbience = AudioSystem.add(this.sound, 'graveyardAmbience', {
             loop: true,
             volume: 0.15
         });

@@ -7,6 +7,7 @@ import MazeCreatureSystem from '../systems/MazeCreatureSystem';
 import MazeEndingSystem from '../systems/MazeEndingSystem';
 import MazeSyncSystem from '../systems/MazeSyncSystem';
 import PauseSystem from '../systems/PauseSystem';
+import AudioSystem from '../systems/AudioSystem';
 
 export default class MazeScene extends Phaser.Scene {
     constructor() {
@@ -74,52 +75,52 @@ export default class MazeScene extends Phaser.Scene {
         this.lightsOut = false;
         this.lightsFlicker = false;
         this.totalDarkness = false;
-        this.mazeAmbience = this.sound.add('mazeAmbience', {
+        this.mazeAmbience = AudioSystem.add(this.sound, 'mazeAmbience', {
             loop: true,
             volume: 0.15
         });
 
-        this.footsteps = this.sound.add('footsteps', {
+        this.footsteps = AudioSystem.add(this.sound, 'footsteps', {
             loop: true,
             volume: 0.2
         });
 
-        this.metalEcho = this.sound.add('metalEcho', {
+        this.metalEcho = AudioSystem.add(this.sound, 'metalEcho', {
             volume: 0.1
         });
 
-        this.heartbeat = this.sound.add('heartbeat', {
+        this.heartbeat = AudioSystem.add(this.sound, 'heartbeat', {
             loop: true,
             volume: 0.15
         });
 
-        this.creatureGrowl = this.sound.add('creatureGrowl', {
+        this.creatureGrowl = AudioSystem.add(this.sound, 'creatureGrowl', {
             loop: true,
             volume: 0
         });
 
-        this.chaseMusic = this.sound.add('chaseMusic', {
+        this.chaseMusic = AudioSystem.add(this.sound, 'chaseMusic', {
             loop: true,
             volume: 0.2
         });
 
-        this.doorSound = this.sound.add('doorOpenSound', {
+        this.doorSound = AudioSystem.add(this.sound, 'doorOpenSound', {
             volume: 0.25
         });
 
-        this.keyPickupSound = this.sound.add('keyPickup', {
+        this.keyPickupSound = AudioSystem.add(this.sound, 'keyPickup', {
             volume: 0.25
         });
 
-        this.radioSound = this.sound.add('radioStatic', {
+        this.radioSound = AudioSystem.add(this.sound, 'radioStatic', {
             volume: 0.2
         });
 
-        this.attackSound = this.sound.add('creatureAttack', {
+        this.attackSound = AudioSystem.add(this.sound, 'creatureAttack', {
             volume: 0.4
         });
 
-        this.puzzleCorrectSound = this.sound.add('puzzleCorrect', {
+        this.puzzleCorrectSound = AudioSystem.add(this.sound, 'puzzleCorrect', {
             volume: 0.25
         });
 
@@ -385,10 +386,10 @@ export default class MazeScene extends Phaser.Scene {
             }
 
             this.heartbeat.setRate(1 + danger * 0.6);
-            this.heartbeat.setVolume(0.1 + danger * 0.15);
+            AudioSystem.setVolume(this.heartbeat, 0.1 + danger * 0.15);
 
             if (danger > 0) {
-                this.creatureGrowl.setVolume(danger * 0.25);
+                AudioSystem.setVolume(this.creatureGrowl, danger * 0.25);
 
                 if (!this.creatureGrowl.isPlaying) {
                     this.creatureGrowl.play();

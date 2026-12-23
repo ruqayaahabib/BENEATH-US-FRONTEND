@@ -4,6 +4,7 @@ import HallwayDialogueSystem from '../systems/HallwayDialogueSystem';
 import ShutterSystem from '../systems/ShutterSystem';
 import GasSystem from '../systems/GasSystem';
 import PauseSystem from '../systems/PauseSystem';
+import AudioSystem from '../systems/AudioSystem';
 
 export default class Hallway02Scene extends Phaser.Scene {
     constructor() {
@@ -88,7 +89,7 @@ export default class Hallway02Scene extends Phaser.Scene {
         this.shutterSystem = null;
         this.hallwayDialogue = null;
         // Background ambience
-        this.hallwayAmbience = this.sound.add('hallwayAmbience', {
+        this.hallwayAmbience = AudioSystem.add(this.sound, 'hallwayAmbience', {
             loop: true,
             volume: 0.15
         });
@@ -96,18 +97,18 @@ export default class Hallway02Scene extends Phaser.Scene {
         this.hallwayAmbience.play();
 
         // Footsteps
-        this.footsteps = this.sound.add('footsteps', {
+        this.footsteps = AudioSystem.add(this.sound, 'footsteps', {
             loop: true,
             volume: 0.2
         });
 
         // Shutter sound
-        this.shutterSound = this.sound.add('doorOpenSound', {
+        this.shutterSound = AudioSystem.add(this.sound, 'doorOpenSound', {
             volume: 0.25
         });
 
         // Metallic echoes
-        this.metalEcho = this.sound.add('metalEcho', {
+        this.metalEcho = AudioSystem.add(this.sound, 'metalEcho', {
             volume: 0.1
         });
 
@@ -115,7 +116,7 @@ export default class Hallway02Scene extends Phaser.Scene {
             Phaser.Math.Between(8000, 18000);
 
         // Gas leaking
-        this.gasSound = this.sound.add('gasLeak', {
+        this.gasSound = AudioSystem.add(this.sound, 'gasLeak', {
             loop: true,
             volume: 0.2
         });
@@ -517,10 +518,24 @@ export default class Hallway02Scene extends Phaser.Scene {
         this.metalEcho.stop();
 
         // Fade audio as the players lose consciousness
+        const fade = { progress: 1 };
+
         this.tweens.add({
-            targets: [this.hallwayAmbience, this.gasSound],
-            volume: 0,
-            duration: 2000
+            targets: fade,
+            progress: 0,
+            duration: 2000,
+
+            onUpdate: () => {
+                AudioSystem.setVolume(
+                    this.hallwayAmbience,
+                    0.15 * fade.progress
+                );
+
+                AudioSystem.setVolume(
+                    this.gasSound,
+                    0.2 * fade.progress
+                );
+            }
         });
 
         this.player1.setVelocity(0);

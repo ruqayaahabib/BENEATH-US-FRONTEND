@@ -1,3 +1,4 @@
+import AudioSystem from './AudioSystem';
 export default class DoorSystem {
     constructor(scene, interactionLayer) {
         this.scene = scene;
@@ -52,7 +53,7 @@ export default class DoorSystem {
 
         this.state = 'unlocked';
 
-        this.scene.sound.play('doorOpenSound', {
+        AudioSystem.play(this.scene.sound, 'doorOpenSound', {
             volume: 0.25
         });
     }
