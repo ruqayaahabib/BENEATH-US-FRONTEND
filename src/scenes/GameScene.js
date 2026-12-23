@@ -6,6 +6,7 @@ import TerminalSystem from '../systems/TerminalSystem';
 import DoorSystem from '../systems/DoorSystem';
 import MultiplayerSystem from '../systems/MultiplayerSystem';
 import PauseSystem from '../systems/PauseSystem';
+import HallwayDialogueSystem from '../systems/HallwayDialogueSystem';
 
 
 export default class GameScene extends Phaser.Scene {
@@ -127,7 +128,6 @@ export default class GameScene extends Phaser.Scene {
         this.player1.setOffset(14, 28);
         this.player1.setDepth(2);
 
-        // Create Player 2
         this.player2 = this.physics.add.sprite(
             150,
             250,
@@ -139,7 +139,6 @@ export default class GameScene extends Phaser.Scene {
         this.player2.setOffset(14, 28);
         this.player2.setDepth(2);
 
-        // Player 1 animations
         this.anims.create({
             key: 'player1-walk-down',
             frames: this.anims.generateFrameNumbers(
@@ -180,7 +179,6 @@ export default class GameScene extends Phaser.Scene {
             repeat: -1
         });
 
-        // Player 2 animations
         this.anims.create({
             key: 'player2-walk-down',
             frames: this.anims.generateFrameNumbers(
@@ -221,7 +219,6 @@ export default class GameScene extends Phaser.Scene {
             repeat: -1
         });
 
-        // Keyboard controls
         this.cursors =
             this.input.keyboard.createCursorKeys();
 
@@ -235,7 +232,6 @@ export default class GameScene extends Phaser.Scene {
         this.interact1 =
             this.input.keyboard.addKey('Z');
 
-        // World boundaries
         this.physics.world.setBounds(
             0,
             0,
@@ -246,7 +242,6 @@ export default class GameScene extends Phaser.Scene {
         this.player1.setCollideWorldBounds(true);
         this.player2.setCollideWorldBounds(true);
 
-        // Multiplayer player assignment
         this.playerRole = this.registry.get('playerRole');
 
         this.localPlayer = this.playerRole === 'player1'
@@ -257,7 +252,6 @@ export default class GameScene extends Phaser.Scene {
             ? this.player2
             : this.player1;
 
-        // Main camera
         this.cameras.main.setZoom(2);
 
         this.cameras.main.startFollow(
@@ -302,7 +296,6 @@ export default class GameScene extends Phaser.Scene {
             );
         });
 
-        // Interaction objects
         const interactionLayer =
             map.getObjectLayer('Interactions');
 
@@ -375,26 +368,89 @@ export default class GameScene extends Phaser.Scene {
             'Time starts... now.'
         ]);
 
-        // Grave inspection system
         this.graveSystem = new GraveSystem(
             this,
             interactionLayer
         );
 
-        // Security terminal system
         this.terminalSystem = new TerminalSystem(
             this,
             interactionLayer
         );
 
-        // Exit detection system
         this.doorSystem = new DoorSystem(
             this,
             collisionLayer
         );
-        // Multiplayer synchronization
+
         this.multiplayerSystem = new MultiplayerSystem(this);
         this.pauseSystem = new PauseSystem(this);
+        // Opening sequence
+        this.isOpening = false;
+
+        if (this.registry.get('isNewGame')) {
+            this.registry.set('isNewGame', false);
+            this.isOpening = true;
+
+            this.openingDialogue = new HallwayDialogueSystem(
+                this,
+                { objects: [] },
+                1,
+                {}
+            );
+            this.openingDialogue.lineDuration = 2000;
+
+            this.cameras.main.ignore([
+                this.openingDialogue.background,
+                this.openingDialogue.speakerText,
+                this.openingDialogue.dialogueText
+            ]);
+
+            this.cameras.main.fadeIn(2000, 0, 0, 0);
+
+            this.cameras.main.once(
+                'camerafadeincomplete',
+                () => {
+                    this.openingDialogue.queue.push(
+                        {
+                            speaker: 'Player 1',
+                            text: 'Ugh... my head.'
+                        },
+                        {
+                            speaker: 'Player 2',
+                            text: 'Hey! Are you okay?'
+                        },
+                        {
+                            speaker: 'Player 1',
+                            text: 'Where the hell are we?'
+                        },
+                        {
+                            speaker: 'Player 2',
+                            text: 'I don’t know. I just woke up here.'
+                        },
+                        {
+                            speaker: 'Player 1',
+                            text: 'What’s the last thing you remember?'
+                        },
+                        {
+                            speaker: 'Player 2',
+                            text: 'Someone was behind us... then everything went black.'
+                        },
+                        {
+                            speaker: 'Player 1',
+                            text: 'Shit. We need to get out of here.'
+                        },
+                        {
+                            speaker: 'Player 2',
+                            text: 'Wait... look at that TV.'
+                        }
+                    );
+
+                    this.openingDialogue.showNextLine();
+                    this.openingStarted = true;
+                }
+            );
+        }
     }
 
     update(time) {
@@ -410,7 +466,21 @@ export default class GameScene extends Phaser.Scene {
             return;
         }
 
-        // Terminal is active
+        if (this.isOpening) {
+            this.stopPlayers();
+            this.footsteps.stop();
+            this.interactionText.setVisible(false);
+
+            if (
+                this.openingStarted &&
+                !this.openingDialogue.isActive
+            ) {
+                this.isOpening = false;
+            }
+
+            return;
+        }
+
         if (this.terminalSystem.isActive) {
             this.stopPlayers();
 
@@ -587,7 +657,6 @@ export default class GameScene extends Phaser.Scene {
             return;
         }
 
-        // Start TV dialogue
         if (nearTV && pressedZ) {
             this.stopPlayers();
 
@@ -605,7 +674,6 @@ export default class GameScene extends Phaser.Scene {
         }
     }
 
-    // Stop both players
     stopPlayers() {
         this.localPlayer.setVelocity(0);
         this.localPlayer.anims.stop();
@@ -613,7 +681,6 @@ export default class GameScene extends Phaser.Scene {
         this.footsteps.stop();
     }
 
-    // Transition from Room 01 to Hallway 01
     transitionToHallway() {
         if (this.isTransitioning) {
             return;
@@ -629,7 +696,6 @@ export default class GameScene extends Phaser.Scene {
             'Both players reached the exit'
         );
 
-        // Load hallway when fade finishes
         this.cameras.main.once(
             'camerafadeoutcomplete',
             () => {
@@ -637,7 +703,6 @@ export default class GameScene extends Phaser.Scene {
             }
         );
 
-        // Fade to black
         this.cameras.main.fadeOut(
             1000,
             0,

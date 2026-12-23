@@ -151,6 +151,7 @@ export default class HallwayDialogueSystem {
     showNextLine() {
         if (this.queue.length === 0) {
             this.isActive = false;
+            this.lineDuration = 3500;
 
             this.background.setVisible(false);
             this.speakerText.setVisible(false);
@@ -174,7 +175,7 @@ export default class HallwayDialogueSystem {
             .setVisible(true);
 
         // Automatically advance dialogue
-        this.scene.time.delayedCall(3500, () => {
+        this.scene.time.delayedCall(this.lineDuration, () => {
             this.showNextLine();
         });
     }

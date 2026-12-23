@@ -6,7 +6,7 @@ import '../styles/Homepage.css'
 import Settings from '../components/Settings'
 import socket from '../services/socket'
 
-function Homepage({ user }){
+function Homepage({ user }) {
     const [showHowToPlay, setShowHowToPlay] = useState(false)
     const [showSettings, setShowSettings] = useState(false)
 
@@ -14,6 +14,7 @@ function Homepage({ user }){
     const location = useLocation()
 
     const [loading, setLoading] = useState(false)
+    const [isFading, setIsFading] = useState(false)
     const [error, setError] = useState(location.state?.gameError || '')
 
     useEffect(() => {
@@ -62,6 +63,12 @@ function Homepage({ user }){
                 return
             }
 
+            if (mode === 'new') {
+                setIsFading(true)
+
+                await new Promise(resolve => setTimeout(resolve, 1000))
+            }
+
             navigate(`/game?mode=${mode}`)
 
         } catch (err) {
@@ -90,12 +97,15 @@ function Homepage({ user }){
 
     return (
         <div className="homepage">
+            <div
+                className={`game-fade-overlay ${isFading ? 'active' : ''}`}
+            />
 
             <div className="home-menu">
 
                 <button
                     className="home-btn"
-                    disabled={loading}
+                    disabled={loading || isFading}
                     onClick={() => handleGameEntry('new')}
                 >
                     Start Game
